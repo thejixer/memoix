@@ -6,9 +6,9 @@ export default function StartupSplash() {
   const { theme } = useTheme();
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={styles.brand}>
-        <View style={styles.markFrame}>
+        <View style={[styles.markFrame, { borderColor: theme.border, backgroundColor: theme.surface }]}>
           <Image
             source={require('../../assets/splash-icon.png')}
             resizeMode="contain"
@@ -34,7 +34,6 @@ export default function StartupSplash() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#070b08',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
@@ -48,8 +47,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 64,
     borderWidth: 1,
-    borderColor: 'rgba(139, 224, 164, 0.16)',
-    backgroundColor: '#0d150f',
   },
   mark: { width: '100%', height: '100%' },
   wordmark: {

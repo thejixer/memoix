@@ -14,8 +14,12 @@ import { AppText } from './components/ui';
 import StartupSplash from './components/StartupSplash';
 import { AppLockProvider } from './AppLockProvider';
 import { font, isThemeName, ThemeContext, ThemeName, themes } from './theme';
+import { requireOptionalNativeModule } from 'expo-modules-core';
 
 const MINIMUM_SPLASH_DURATION_MS = 1000;
+const DynamicLauncherIcon = requireOptionalNativeModule<{ setTheme: (theme: string) => Promise<void> }>(
+  'DynamicLauncherIcon',
+);
 
 export function MemoixProvider({ children }: { children: ReactNode }) {
   const systemColorScheme = useColorScheme();
@@ -32,7 +36,13 @@ export function MemoixProvider({ children }: { children: ReactNode }) {
     initializeDatabase()
       .then(async () => {
         const savedTheme = await getAppSetting('theme');
-        if (active && isThemeName(savedTheme)) setThemePreference(savedTheme);
+        if (active) {
+          const initialTheme = isThemeName(savedTheme)
+            ? savedTheme
+            : systemColorScheme === 'light' ? 'Light' : 'Dark';
+          if (isThemeName(savedTheme)) setThemePreference(savedTheme);
+          void DynamicLauncherIcon?.setTheme(initialTheme).catch(() => undefined);
+        }
       })
       .catch(error => {
         if (active) {
@@ -58,6 +68,7 @@ export function MemoixProvider({ children }: { children: ReactNode }) {
   const setTheme = useCallback(async (nextTheme: ThemeName) => {
     await setAppSetting('theme', nextTheme);
     setThemePreference(nextTheme);
+    await DynamicLauncherIcon?.setTheme(nextTheme).catch(() => undefined);
   }, []);
 
   const themeContext = {
