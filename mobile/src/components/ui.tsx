@@ -1,8 +1,10 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, RefObject, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Pressable,
+  Platform,
   ScrollView,
   StyleProp,
   StyleSheet,
@@ -10,6 +12,7 @@ import {
   TextInput,
   TextInputProps,
   TextStyle,
+  ScrollViewInstance,
   View,
   ViewStyle,
 } from 'react-native';
@@ -25,11 +28,17 @@ export function Page({
   scroll = true,
   style,
   onScroll,
+  footer,
+  keyboardAware = false,
+  scrollRef,
 }: {
   children: ReactNode;
   scroll?: boolean;
   style?: StyleProp<ViewStyle>;
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  footer?: ReactNode;
+  keyboardAware?: boolean;
+  scrollRef?: RefObject<ScrollViewInstance | null>;
 }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -39,6 +48,8 @@ export function Page({
   };
   const content = scroll ? (
     <ScrollView
+      ref={scrollRef}
+      style={styles.fill}
       keyboardShouldPersistTaps="handled"
       onScroll={onScroll}
       scrollEventThrottle={200}
@@ -49,7 +60,20 @@ export function Page({
   ) : (
     <View style={[styles.pageContent, styles.fill, style, safeAreaPadding]}>{children}</View>
   );
-  return <View style={[styles.page, { backgroundColor: theme.background }]}>{content}</View>;
+  const page = (
+    <View style={[styles.page, { backgroundColor: theme.background }]}>
+      {content}
+      {footer}
+    </View>
+  );
+  return keyboardAware ? (
+    <KeyboardAvoidingView
+      style={styles.fill}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      {page}
+    </KeyboardAvoidingView>
+  ) : page;
 }
 
 export function AppText({

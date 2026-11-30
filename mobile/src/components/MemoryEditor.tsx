@@ -1,12 +1,17 @@
-import { useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import {
   Alert,
+  Keyboard,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   Pressable,
+  ScrollViewInstance,
   StyleSheet,
   View,
 } from 'react-native';
 import { Memory, MemoryType } from '../domain';
 import { deleteMemory, saveMemory } from '../database';
+import { useTheme } from '../theme';
 import EntityInput from './EntityInput';
 import { AppText, Button, DateField, Page, TextField } from './ui';
 
@@ -25,6 +30,7 @@ export default function MemoryEditor({
   memory,
   onClose,
 }: Props) {
+  const { theme } = useTheme();
   const [type, setType] = useState<MemoryType>(memory?.type ?? 'memo');
   const [content, setContent] = useState(memory?.content ?? '');
   const [amount, setAmount] = useState(
@@ -34,6 +40,54 @@ export default function MemoryEditor({
     memory ? new Date(memory.occurredAt) : new Date(),
   );
   const [saving, setSaving] = useState(false);
+  const [markerDock, setMarkerDock] = useState<ReactNode | null>(null);
+  const [keyboardEditingMemory, setKeyboardEditingMemory] = useState(false);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const memoryInputOffset = useRef(0);
+  const scrollOffset = useRef(0);
+  const restoreScrollOffset = useRef(0);
+  const memoryInputFocused = useRef(false);
+  const memoryKeyboardIsOpen = useRef(false);
+
+  useEffect(() => {
+    const showSubscription = Keyboard.addListener('keyboardDidShow', event => {
+      if (!memoryInputFocused.current) return;
+      Keyboard.scheduleLayoutAnimation(event);
+      memoryKeyboardIsOpen.current = true;
+      setKeyboardEditingMemory(true);
+      requestAnimationFrame(() => {
+        scrollRef.current?.scrollTo({ y: memoryInputOffset.current, animated: true });
+      });
+    });
+    const hideSubscription = Keyboard.addListener('keyboardDidHide', event => {
+      Keyboard.scheduleLayoutAnimation(event);
+      if (!memoryKeyboardIsOpen.current) return;
+      memoryKeyboardIsOpen.current = false;
+      setKeyboardEditingMemory(false);
+      requestAnimationFrame(() => {
+        scrollRef.current?.scrollTo({ y: restoreScrollOffset.current, animated: true });
+      });
+    });
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
+
+  const handleMemoryFocus = () => {
+    restoreScrollOffset.current = scrollOffset.current;
+    memoryInputFocused.current = true;
+  };
+
+  const handleMemoryBlur = () => {
+    memoryInputFocused.current = false;
+  };
+
+  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (!keyboardEditingMemory) {
+      scrollOffset.current = event.nativeEvent.contentOffset.y;
+    }
+  };
 
   const close = () => {
     if (!saving) onClose();
@@ -94,7 +148,17 @@ export default function MemoryEditor({
   };
 
   return (
-    <Page style={styles.page}>
+    <Page
+      style={styles.page}
+      keyboardAware
+      scrollRef={scrollRef}
+      onScroll={handleScroll}
+      footer={keyboardEditingMemory && markerDock ? (
+        <View style={[styles.keyboardAccessory, { backgroundColor: theme.background }]}>
+          {markerDock}
+        </View>
+      ) : null}
+    >
         <View style={styles.header}>
           <Pressable onPress={close}><AppText accent>{'< CLOSE'}</AppText></Pressable>
           <AppText bold accent>{memory ? 'EDIT MEMORY' : 'NEW MEMORY'}</AppText>
@@ -142,12 +206,19 @@ export default function MemoryEditor({
                 compact
               />
             </View>
-            <View style={styles.expenseContent}>
+            <View
+              style={styles.expenseContent}
+              onLayout={event => { memoryInputOffset.current = event.nativeEvent.layout.y; }}
+            >
               <EntityInput
                 label="MEMORY"
                 value={content}
                 onChangeText={setContent}
                 multiline
+                showMarkerDock={!keyboardEditingMemory}
+                onMarkerDockReady={setMarkerDock}
+                onFocus={handleMemoryFocus}
+                onBlur={handleMemoryBlur}
               />
             </View>
           </>
@@ -173,12 +244,18 @@ export default function MemoryEditor({
                 compact
               />
             </View>
-            <EntityInput
-              label="MEMORY"
-              value={content}
-              onChangeText={setContent}
-              multiline
-            />
+            <View onLayout={event => { memoryInputOffset.current = event.nativeEvent.layout.y; }}>
+              <EntityInput
+                label="MEMORY"
+                value={content}
+                onChangeText={setContent}
+                multiline
+                showMarkerDock={!keyboardEditingMemory}
+                onMarkerDockReady={setMarkerDock}
+                onFocus={handleMemoryFocus}
+                onBlur={handleMemoryBlur}
+              />
+            </View>
           </>
         )}
         <AppText muted style={styles.helper}>
@@ -216,5 +293,6 @@ const styles = StyleSheet.create({
   expenseFields: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   amountField: { flex: 1.1, minWidth: 0 },
   expenseContent: { width: '100%' },
+  keyboardAccessory: { paddingHorizontal: 16, paddingVertical: 8 },
   helper: { fontSize: 11 },
 });

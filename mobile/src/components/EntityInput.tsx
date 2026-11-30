@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Pressable, StyleSheet, TextInput, TextInputInstance, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { EntitySuggestion, getEntitySuggestions } from '../database';
 import { useTheme } from '../theme';
@@ -14,6 +14,10 @@ type Props = {
     query: string,
   ) => Promise<EntitySuggestion[]>;
   multiline?: boolean;
+  showMarkerDock?: boolean;
+  onMarkerDockReady?: (dock: ReactNode | null) => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
 };
 
 function findTokenAtCursor(value: string, cursor: number) {
@@ -42,9 +46,13 @@ export default function EntityInput({
   onChangeText,
   loadSuggestions = getEntitySuggestions,
   multiline = false,
+  showMarkerDock = true,
+  onMarkerDockReady,
+  onFocus,
+  onBlur,
 }: Props) {
   const { theme } = useTheme();
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const [selection, setSelection] = useState({ start: value.length, end: value.length });
   const [loadedSuggestions, setLoadedSuggestions] = useState<{
     key: string;
@@ -94,7 +102,7 @@ export default function EntityInput({
     onChangeText(nextValue);
   };
 
-  const insertMarker = (inserted: '#' | '@' | '&') => {
+  const insertMarker = useCallback((inserted: '#' | '@' | '&') => {
     const start = Math.min(selection.start, selection.end);
     const end = Math.max(selection.start, selection.end);
     const nextValue = `${value.slice(0, start)}${inserted}${value.slice(end)}`;
@@ -102,7 +110,20 @@ export default function EntityInput({
     setSelection({ start: nextPosition, end: nextPosition });
     onChangeText(nextValue);
     inputRef.current?.focus();
-  };
+  }, [onChangeText, selection, value]);
+  const insertMarkerRef = useRef(insertMarker);
+  useEffect(() => {
+    insertMarkerRef.current = insertMarker;
+  }, [insertMarker]);
+  const handleMarkerPress = useCallback((inserted: '#' | '@' | '&') => {
+    insertMarkerRef.current(inserted);
+  }, []);
+
+  useEffect(() => {
+    if (!multiline || !onMarkerDockReady) return;
+    onMarkerDockReady(<EntityMarkerDock onSelect={handleMarkerPress} />);
+    return () => onMarkerDockReady(null);
+  }, [handleMarkerPress, multiline, onMarkerDockReady]);
 
   return (
     <View style={styles.container}>
@@ -123,6 +144,8 @@ export default function EntityInput({
           onChangeText={onChangeText}
           selection={selection}
           onSelectionChange={event => setSelection(event.nativeEvent.selection)}
+          onFocus={onFocus}
+          onBlur={onBlur}
           multiline={multiline}
           placeholder="#tags, @mentions and &places"
           placeholderTextColor={theme.muted}
@@ -140,37 +163,8 @@ export default function EntityInput({
             multiline && styles.multiline,
           ]}
         />
-        {multiline ? (
-          <View
-            style={[
-              styles.markerDock,
-              { backgroundColor: theme.surface, borderTopColor: theme.border },
-            ]}
-          >
-            {([
-              { marker: '#', label: 'TAG', accessibilityLabel: 'Insert tag marker' },
-              { marker: '@', label: 'PERSON', accessibilityLabel: 'Insert person marker' },
-              { marker: '&', label: 'PLACE', accessibilityLabel: 'Insert place marker' },
-            ] as const).map(item => (
-              <Pressable
-                key={item.marker}
-                accessibilityRole="button"
-                accessibilityLabel={item.accessibilityLabel}
-                onPress={() => insertMarker(item.marker)}
-                style={({ pressed }) => [
-                  styles.markerButton,
-                  {
-                    backgroundColor: pressed ? theme.surface : theme.surfaceRaised,
-                    borderColor: theme.border,
-                    opacity: pressed ? 0.78 : 1,
-                  },
-                ]}
-              >
-                <AppText bold accent style={styles.markerSymbol}>{item.marker}</AppText>
-                <AppText muted style={styles.markerLabel}>{item.label}</AppText>
-              </Pressable>
-            ))}
-          </View>
+        {multiline && showMarkerDock ? (
+          <EntityMarkerDock onSelect={insertMarker} />
         ) : null}
         {!multiline ? (
           <View pointerEvents="none" style={styles.searchIcon}>
@@ -206,6 +200,41 @@ export default function EntityInput({
   );
 }
 
+export function EntityMarkerDock({
+  onSelect,
+}: {
+  onSelect: (marker: '#' | '@' | '&') => void;
+}) {
+  const { theme } = useTheme();
+  return (
+    <View style={[styles.markerDock, { backgroundColor: theme.surface, borderTopColor: theme.border }]}>
+      {([
+        { marker: '#', label: 'TAG', accessibilityLabel: 'Insert tag marker' },
+        { marker: '@', label: 'PERSON', accessibilityLabel: 'Insert person marker' },
+        { marker: '&', label: 'PLACE', accessibilityLabel: 'Insert place marker' },
+      ] as const).map(item => (
+        <Pressable
+          key={item.marker}
+          accessibilityRole="button"
+          accessibilityLabel={item.accessibilityLabel}
+          onPress={() => onSelect(item.marker)}
+          style={({ pressed }) => [
+            styles.markerButton,
+            {
+              backgroundColor: pressed ? theme.surface : theme.surfaceRaised,
+              borderColor: theme.border,
+              opacity: pressed ? 0.78 : 1,
+            },
+          ]}
+        >
+          <AppText bold accent style={styles.markerSymbol}>{item.marker}</AppText>
+          <AppText muted style={styles.markerLabel}>{item.label}</AppText>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   container: { gap: 6 },
   label: { fontSize: 11 },
@@ -224,22 +253,14 @@ const styles = StyleSheet.create({
     minHeight: 280,
     textAlignVertical: 'top',
     borderWidth: 0,
-    paddingBottom: 62,
   },
   markerDock: {
-    position: 'absolute',
-    left: 1,
-    right: 1,
-    bottom: 1,
-    minHeight: 52,
+    minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
+    gap: 0,
+    padding: 0,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomLeftRadius: 6,
-    borderBottomRightRadius: 6,
   },
   markerButton: {
     flex: 1,
