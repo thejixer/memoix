@@ -369,7 +369,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     borderWidth: 1,
-    borderRadius: 10,
   },
   markerSymbol: { fontSize: 18, lineHeight: 22 },
   markerLabel: { fontSize: 9, letterSpacing: 0.5 },
