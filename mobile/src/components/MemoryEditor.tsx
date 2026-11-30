@@ -153,27 +153,31 @@ export default function MemoryEditor({
           </>
         ) : (
           <>
+            <View style={styles.memoDateFields}>
+              <DateField
+                label="DATE"
+                value={occurredAt}
+                onChange={date => setOccurredAt(date)}
+                mode="date"
+                compact
+              />
+              <DateField
+                label="TIME"
+                value={occurredAt}
+                onChange={date => {
+                  const next = new Date(occurredAt);
+                  next.setHours(date.getHours(), date.getMinutes());
+                  setOccurredAt(next);
+                }}
+                mode="time"
+                compact
+              />
+            </View>
             <EntityInput
               label="MEMORY"
               value={content}
               onChangeText={setContent}
               multiline
-            />
-            <DateField
-              label="DATE"
-              value={occurredAt}
-              onChange={date => setOccurredAt(date)}
-              mode="date"
-            />
-            <DateField
-              label="TIME"
-              value={occurredAt}
-              onChange={date => {
-                const next = new Date(occurredAt);
-                next.setHours(date.getHours(), date.getMinutes());
-                setOccurredAt(next);
-              }}
-              mode="time"
             />
           </>
         )}
@@ -208,6 +212,7 @@ const styles = StyleSheet.create({
   headerSpacer: { width: 52 },
   typeRow: { flexDirection: 'row', gap: 8 },
   typeButton: { flex: 1 },
+  memoDateFields: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   expenseFields: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   amountField: { flex: 1.1, minWidth: 0 },
   expenseContent: { width: '100%' },

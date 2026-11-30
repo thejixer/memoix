@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
   searchInput: { paddingLeft: 38 },
   searchIcon: { position: 'absolute', left: 12, top: 14 },
   multiline: {
-    minHeight: 140,
+    minHeight: 280,
     textAlignVertical: 'top',
     borderWidth: 0,
     paddingBottom: 62,
