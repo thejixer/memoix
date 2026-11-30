@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { EntitySuggestion, getEntitySuggestions } from '../database';
@@ -16,6 +16,26 @@ type Props = {
   multiline?: boolean;
 };
 
+function findTokenAtCursor(value: string, cursor: number) {
+  const safeCursor = Math.max(0, Math.min(cursor, value.length));
+  const prefix = value.slice(0, safeCursor);
+  const markerMatch = prefix.match(/([#@&])([\p{L}\p{N}_]*)$/u);
+  if (!markerMatch || markerMatch.index == null) return null;
+
+  const marker = markerMatch[1] as '#' | '@' | '&';
+  const start = markerMatch.index;
+  const queryStart = start + marker.length;
+  const afterCursor = value.slice(safeCursor).match(/^[\p{L}\p{N}_]*/u)?.[0] ?? '';
+  const end = safeCursor + afterCursor.length;
+
+  return {
+    marker,
+    query: value.slice(queryStart, end),
+    start,
+    end,
+  };
+}
+
 export default function EntityInput({
   label,
   value,
@@ -24,13 +44,17 @@ export default function EntityInput({
   multiline = false,
 }: Props) {
   const { theme } = useTheme();
+  const inputRef = useRef<TextInput>(null);
+  const [selection, setSelection] = useState({ start: value.length, end: value.length });
   const [loadedSuggestions, setLoadedSuggestions] = useState<{
     key: string;
     items: EntitySuggestion[];
   }>({ key: '', items: [] });
-  const match = value.match(/([#@&])([\p{L}\p{N}_]*)$/u);
-  const marker = match?.[1] as '#' | '@' | '&' | undefined;
-  const suggestionQuery = match?.[2] ?? '';
+  const tokenAtCursor = selection.start === selection.end
+    ? findTokenAtCursor(value, selection.end)
+    : null;
+  const marker = tokenAtCursor?.marker;
+  const suggestionQuery = tokenAtCursor?.query ?? '';
   const suggestionKey = marker ? `${marker}${suggestionQuery}` : '';
   const suggestions =
     loadedSuggestions.key === suggestionKey ? loadedSuggestions.items : [];
@@ -59,17 +83,46 @@ export default function EntityInput({
     };
   }, [loadSuggestions, marker, suggestionKey, suggestionQuery]);
 
-  const select = (token: string) => {
-    onChangeText(value.replace(/([#@&])([\p{L}\p{N}_]*)$/u, `${token} `));
+  const select = (suggestedToken: string) => {
+    if (!tokenAtCursor) return;
+    const before = value.slice(0, tokenAtCursor.start);
+    const after = value.slice(tokenAtCursor.end);
+    const addTrailingSpace = after.length === 0;
+    const nextValue = `${before}${suggestedToken}${addTrailingSpace ? ' ' : ''}${after}`;
+    const nextPosition = before.length + suggestedToken.length + Number(addTrailingSpace);
+    setSelection({ start: nextPosition, end: nextPosition });
+    onChangeText(nextValue);
+  };
+
+  const insertMarker = (inserted: '#' | '@' | '&') => {
+    const start = Math.min(selection.start, selection.end);
+    const end = Math.max(selection.start, selection.end);
+    const nextValue = `${value.slice(0, start)}${inserted}${value.slice(end)}`;
+    const nextPosition = start + inserted.length;
+    setSelection({ start: nextPosition, end: nextPosition });
+    onChangeText(nextValue);
+    inputRef.current?.focus();
   };
 
   return (
     <View style={styles.container}>
       {label ? <AppText muted style={styles.label}>{label}</AppText> : null}
-      <View>
+      <View
+        style={[
+          styles.inputFrame,
+          multiline && {
+            backgroundColor: theme.surface,
+            borderColor: theme.border,
+          },
+          multiline && styles.multilineFrame,
+        ]}
+      >
         <TextInput
+          ref={inputRef}
           value={value}
           onChangeText={onChangeText}
+          selection={selection}
+          onSelectionChange={event => setSelection(event.nativeEvent.selection)}
           multiline={multiline}
           placeholder="#tags, @mentions and &places"
           placeholderTextColor={theme.muted}
@@ -79,14 +132,46 @@ export default function EntityInput({
             styles.input,
             {
               color: theme.white,
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
+              backgroundColor: multiline ? 'transparent' : theme.surface,
+              borderColor: multiline ? 'transparent' : theme.border,
               fontFamily: theme.font,
             },
             !multiline && styles.searchInput,
             multiline && styles.multiline,
           ]}
         />
+        {multiline ? (
+          <View
+            style={[
+              styles.markerDock,
+              { backgroundColor: theme.surface, borderTopColor: theme.border },
+            ]}
+          >
+            {([
+              { marker: '#', label: 'TAG', accessibilityLabel: 'Insert tag marker' },
+              { marker: '@', label: 'PERSON', accessibilityLabel: 'Insert person marker' },
+              { marker: '&', label: 'PLACE', accessibilityLabel: 'Insert place marker' },
+            ] as const).map(item => (
+              <Pressable
+                key={item.marker}
+                accessibilityRole="button"
+                accessibilityLabel={item.accessibilityLabel}
+                onPress={() => insertMarker(item.marker)}
+                style={({ pressed }) => [
+                  styles.markerButton,
+                  {
+                    backgroundColor: pressed ? theme.surface : theme.surfaceRaised,
+                    borderColor: theme.border,
+                    opacity: pressed ? 0.78 : 1,
+                  },
+                ]}
+              >
+                <AppText bold accent style={styles.markerSymbol}>{item.marker}</AppText>
+                <AppText muted style={styles.markerLabel}>{item.label}</AppText>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         {!multiline ? (
           <View pointerEvents="none" style={styles.searchIcon}>
             <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
@@ -124,6 +209,8 @@ export default function EntityInput({
 const styles = StyleSheet.create({
   container: { gap: 6 },
   label: { fontSize: 11 },
+  inputFrame: { position: 'relative' },
+  multilineFrame: { borderWidth: 1, borderRadius: 6 },
   input: {
     borderWidth: 1,
     borderRadius: 6,
@@ -133,7 +220,39 @@ const styles = StyleSheet.create({
   },
   searchInput: { paddingLeft: 38 },
   searchIcon: { position: 'absolute', left: 12, top: 14 },
-  multiline: { minHeight: 140, textAlignVertical: 'top' },
+  multiline: {
+    minHeight: 140,
+    textAlignVertical: 'top',
+    borderWidth: 0,
+    paddingBottom: 62,
+  },
+  markerDock: {
+    position: 'absolute',
+    left: 1,
+    right: 1,
+    bottom: 1,
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomLeftRadius: 6,
+    borderBottomRightRadius: 6,
+  },
+  markerButton: {
+    flex: 1,
+    minHeight: 40,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 10,
+  },
+  markerSymbol: { fontSize: 18, lineHeight: 22 },
+  markerLabel: { fontSize: 9, letterSpacing: 0.5 },
   suggestions: {
     borderWidth: 1,
     borderRadius: 6,
