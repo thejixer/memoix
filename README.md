@@ -1,36 +1,39 @@
-docker-compose.yaml          Local multi-service deployment
 # Memoix Mobile
 
-Memoix is an offline-first journal for recording notes and expenses in a shared timeline. Entries are ordinary text with optional `#tag`, `@person`, and `&place` markers. Memoix links those markers to searchable entities, so entries can be revisited by date or by the people, tags, and places they mention.
+Memoix is an offline-first journal for notes and expenses. Write entries in a shared timeline, then use `#tags`, `@people`, and `&places` in the text to link related entries.
 
-This repository's documented product is the Expo mobile app in [`mobile/`](./mobile/). It does not require an account or a backend service: the app stores its data in a SQLite database on the device. It does not currently sync data between devices.
+The documented product in this repository is an Expo mobile app in [`mobile/`](./mobile/). It stores its data on the device in SQLite and does not require an account or network connection. There is no backend, device-to-device sync, or automatic cloud backup.
 
-## Features
+## What the app does
 
-- **Memories:** Create, edit, and delete notes or expenses. Each entry has editable date and time; an expense also has a non-negative amount, with up to 15 integer digits and 2 decimal places.
-- **Entity linking:** When an entry is saved, the app extracts `#tags`, `@people`, and `&places` from its text and stores their links separately. The markers remain part of the entry text. Matching supports Unicode letters and numbers and underscores.
-- **Search and filters:** Filter the timeline by date range and entity markers. This is entity-based filtering, not arbitrary full-text search. If a query contains several markers, an entry must match all requested markers.
-- **People and tags:** Browse, search, create, and edit people and tags. Person profiles include a mention key, optional name, description, birthdate, phone number, and avatar. Avatars are stored locally in the database. Renaming a person or tag also updates its marker in linked entries; duplicate keys or names are rejected.
-- **Memory analytics:** Review activity by calendar date and statistics about the time between entries, including mean, median, and standard deviation.
-- **Expense analytics:** Inspect daily totals over a selected date range, select a day to see its expenses, and compare the most-used tag and person combinations.
-- **Appearance:** Choose among four built-in themes.
-- **Backup and restore:** Export a portable SQLite `.db` backup and restore a validated Memoix database. Restore replaces the app's current local data.
+- **Memories:** Create, edit, and delete notes and expenses. Entries have editable dates and times. Expense amounts must be non-negative and currently accept up to 15 integer digits and 2 decimal places. Whole-number amounts suit the intended use case; decimal input remains supported.
+- **Entity links:** Saving an entry extracts `#tags`, `@people`, and `&places` from its text and links them to entities in the database. Markers stay in the entry text. Names support Unicode letters, numbers, and underscores. People and tags can be browsed and edited; places are created from markers and used for filtering.
+- **Search and date filters:** Filter the timeline by date range and entity markers. This is not arbitrary full-text search. When a filter contains multiple markers, an entry must match all of them.
+- **People and tags:** Browse, search, create, and edit people and tags. A person can have a display name, mention key, description, birthdate, phone number, and avatar. Renaming a person or tag updates its marker in linked entries. Deleting one removes its entity links while leaving the entry text intact.
+- **Memory analytics:** View activity by calendar date and statistics for the intervals between entries, including mean, median, and standard deviation.
+- **Expense analytics:** View daily expense totals for a date range, inspect expenses on a selected day, and compare totals for tag and person combinations.
+- **Appearance:** Choose from four built-in themes.
+- **App lock:** On supported iOS and Android devices, require device authentication when opening or returning to Memoix. The device passcode can be used as a fallback. Enabling app lock also enables the platform's screen privacy protection.
+- **Backup and restore:** Export a ZIP backup containing the SQLite database and avatar images. Restore accepts a validated Memoix database file or ZIP backup and replaces the current database and avatar files on the device.
 
 ## Data and privacy
 
-The app's SQLite database is the source of truth. It contains entry text, type, amount when applicable, timestamp, people, tags, places, and the association tables that connect entries to those entities. Person avatar image data and app settings are local as well. There is no sign-in, server API, or automatic cloud backup in the current app.
+The SQLite database is the source of truth for memories, people, tags, places, their links, and app settings. Person avatars are stored as image files in the app’s private storage, with their paths recorded in SQLite. The app does not send this data to a server.
 
-Backups are not encrypted. Keep exported files somewhere private. On Android, the app can save backups to a folder selected by the user; on iOS, it exports through the system share sheet. Restore checks database integrity, required tables, and schema-version compatibility before replacing live data, and attempts to recover the prior database if the replacement fails. Uninstalling the app or losing the device can remove data that has not been backed up.
+The app lock controls access through the app UI; it is not database encryption. The database and avatar files remain in the app’s local storage. Exported backups are not encrypted, so keep backup files somewhere private.
+
+On Android, the app can save ZIP backups to a folder selected by the user. On iOS, it exports through the system share sheet. A restore validates database integrity, required tables, and schema version before replacing current data; it also keeps a temporary database copy to attempt recovery if replacement fails. SecureStore items such as the app lock preference are separate from the SQLite backup. Uninstalling the app or losing the device can remove local data that has not been backed up.
 
 ## Development
 
 ### Requirements
 
-- Node.js 22.13 or later (required by Expo SDK 58)
+- Node.js 22.13 or later
 - npm
-- An Android or iOS device or emulator for native testing
+- Android or iOS device/emulator for native app testing
+- Android Studio/Android SDK for local Android builds, or Xcode for local iOS builds
 
-### Start the app
+### Install and start
 
 ```sh
 cd mobile
@@ -38,26 +41,30 @@ npm ci
 npm start
 ```
 
-Use the Expo CLI prompts to open the app on a connected device or emulator. `npm run android` and `npm run ios` launch platform-specific native runs when the corresponding development toolchain is installed.
+Use the Expo CLI prompts to open the app on a connected device or emulator. To generate and run a native project locally, use `npm run android` or `npm run ios` with the corresponding platform toolchain installed.
 
-### Checks
+### Project checks
 
-Run these commands from `mobile/`:
+Run from `mobile/`:
 
 ```sh
 npm run typecheck
 npm run lint
 ```
 
-## Implementation map
+The Android GitHub Actions workflow runs typecheck and lint, then builds a release APK when manually dispatched or when matching changes are pushed to the `mobile` or `mobile-app` branches. It installs dependencies, generates the Android project with Expo prebuild, and runs Gradle.
+
+## Project layout
 
 ```text
 mobile/src/app/          Expo Router route definitions and tab navigation
 mobile/src/screens/      Screen-level workflows
 mobile/src/components/   Reusable React Native UI components
-mobile/src/database.ts   SQLite schema, queries, writes, and backup/restore
-mobile/src/domain.ts     Data types, entity parsing, filtering, and statistics
+mobile/src/database.ts   SQLite schema, queries, writes, backup, and restore
+mobile/src/domain.ts     Data types, marker parsing, filtering, and statistics
 mobile/src/theme.ts      Theme palettes and theme context
+mobile/app.json          Expo app configuration and native plugins
+.github/workflows/       Android APK build workflow
 ```
 
-The app uses Expo SDK 58, React Native 0.88, React 19, TypeScript, Expo Router, and Expo SQLite. The database is initialized locally by the app; no server or environment configuration is required to run it.
+The app uses Expo SDK 58, React Native 0.88, React 19, TypeScript, Expo Router, and Expo SQLite. Native Android and iOS project directories are generated by Expo rather than committed to this repository.

@@ -35,6 +35,14 @@ jobs:
         working-directory: mobile
         run: npm ci
 
+      - name: Typecheck
+        working-directory: mobile
+        run: npm run typecheck
+
+      - name: Lint
+        working-directory: mobile
+        run: npm run lint
+
       - name: Generate native Android project
         working-directory: mobile
         env:
