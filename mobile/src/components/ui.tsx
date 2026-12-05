@@ -201,12 +201,14 @@ export function DateField({
   onChange,
   mode = 'date',
   compact = false,
+  weekStartsOn = 0,
 }: {
   label: string;
   value: Date;
   onChange: (date: Date) => void;
   mode?: 'date' | 'datetime' | 'time';
   compact?: boolean;
+  weekStartsOn?: number;
 }) {
   const { theme } = useTheme();
   const [open, setOpen] = useState(false);
@@ -240,6 +242,7 @@ export function DateField({
           value={value}
           mode={mode === 'datetime' ? 'date' : mode}
           display="default"
+          firstDayOfWeek={weekStartsOn as 0 | 1 | 2 | 3 | 4 | 5 | 6}
           onChange={onPickerChange}
         />
       )}
@@ -251,10 +254,12 @@ export function OptionalDateField({
   label,
   value,
   onChange,
+  weekStartsOn = 0,
 }: {
   label: string;
   value: Date | null;
   onChange: (date: Date | null) => void;
+  weekStartsOn?: number;
 }) {
   const { theme } = useTheme();
   const [open, setOpen] = useState(false);
@@ -291,6 +296,7 @@ export function OptionalDateField({
           value={selected}
           mode="date"
           display="default"
+          firstDayOfWeek={weekStartsOn as 0 | 1 | 2 | 3 | 4 | 5 | 6}
           onChange={onPickerChange}
         />
       )}
@@ -306,6 +312,7 @@ export function DateFilterField({
   clearInside = false,
   showYear = false,
   small = false,
+  weekStartsOn = 0,
 }: {
   label: string;
   value: string;
@@ -314,6 +321,7 @@ export function DateFilterField({
   clearInside?: boolean;
   showYear?: boolean;
   small?: boolean;
+  weekStartsOn?: number;
 }) {
   const { theme } = useTheme();
   const [open, setOpen] = useState(false);
@@ -403,6 +411,7 @@ export function DateFilterField({
           value={selected}
           mode="date"
           display="default"
+          firstDayOfWeek={weekStartsOn as 0 | 1 | 2 | 3 | 4 | 5 | 6}
           onChange={onPickerChange}
         />
       )}

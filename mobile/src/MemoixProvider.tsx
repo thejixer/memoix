@@ -24,6 +24,7 @@ const DynamicLauncherIcon = requireOptionalNativeModule<{ setTheme: (theme: stri
 export function MemoixProvider({ children }: { children: ReactNode }) {
   const systemColorScheme = useColorScheme();
   const [themePreference, setThemePreference] = useState<ThemeName | null>(null);
+  const [weekStartsOn, setWeekStartsOnState] = useState(0);
   const themeName = themePreference ?? (systemColorScheme === 'light' ? 'Light' : 'Dark');
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<string | null>(null);
@@ -36,7 +37,12 @@ export function MemoixProvider({ children }: { children: ReactNode }) {
     initializeDatabase()
       .then(async () => {
         const savedTheme = await getAppSetting('theme');
+        const savedWeekStart = await getAppSetting('week_starts_on');
         if (active) {
+          const parsedWeekStart = Number(savedWeekStart);
+          if (Number.isInteger(parsedWeekStart) && parsedWeekStart >= 0 && parsedWeekStart <= 6) {
+            setWeekStartsOnState(parsedWeekStart);
+          }
           const initialTheme = isThemeName(savedTheme)
             ? savedTheme
             : systemColorScheme === 'light' ? 'Light' : 'Dark';
@@ -71,10 +77,17 @@ export function MemoixProvider({ children }: { children: ReactNode }) {
     await DynamicLauncherIcon?.setTheme(nextTheme).catch(() => undefined);
   }, []);
 
+  const setWeekStartsOn = useCallback(async (day: number) => {
+    await setAppSetting('week_starts_on', String(day));
+    setWeekStartsOnState(day);
+  }, []);
+
   const themeContext = {
     theme: { ...themes[themeName], font, fontBold: font },
     themeName,
     setTheme,
+    weekStartsOn,
+    setWeekStartsOn,
   };
 
   if (loading) {

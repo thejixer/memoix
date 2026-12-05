@@ -13,6 +13,7 @@ The documented product in this repository is an Expo mobile app in [`mobile/`](.
 - **Memory analytics:** View activity by calendar date and statistics for the intervals between entries, including mean, median, and standard deviation.
 - **Expense analytics:** View daily expense totals for a date range, inspect expenses on a selected day, and compare totals for tag and person combinations.
 - **Appearance:** Choose from four built-in themes.
+- **Preferences:** Choose the first day of the week. The setting controls calendar pickers, the memory activity heatmap, and the default week shown in expense analytics.
 - **App lock:** On supported iOS and Android devices, require device authentication when opening or returning to Memoix. The device passcode can be used as a fallback. Enabling app lock also enables the platform's screen privacy protection.
 - **Backup and restore:** Export a ZIP backup containing the SQLite database and avatar images. Restore accepts a validated Memoix database file or ZIP backup and replaces the current database and avatar files on the device.
 

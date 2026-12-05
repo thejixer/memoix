@@ -67,6 +67,8 @@ export type ThemeContextValue = {
   theme: ThemePalette;
   themeName: ThemeName;
   setTheme: (themeName: ThemeName) => Promise<void>;
+  weekStartsOn: number;
+  setWeekStartsOn: (day: number) => Promise<void>;
 };
 
 export const ThemeContext = createContext<ThemeContextValue | null>(null);

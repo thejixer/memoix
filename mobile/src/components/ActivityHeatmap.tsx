@@ -7,16 +7,18 @@ import { AppText } from './ui';
 export default function ActivityHeatmap({
   counts,
   year,
+  weekStartsOn = 0,
 }: {
   counts: Record<string, number>;
   year: number;
+  weekStartsOn?: number;
 }) {
   const { theme } = useTheme();
   const chartRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
   const { weeks } = useMemo(() => {
     const start = new Date(year, 0, 1, 12);
     const end = new Date(year, 11, 31, 12);
-    const gridStart = new Date(year, 0, 1 - start.getDay(), 12);
+    const gridStart = new Date(year, 0, 1 - ((start.getDay() - weekStartsOn + 7) % 7), 12);
     const rangeDays =
       (Date.UTC(end.getFullYear(), end.getMonth(), end.getDate()) -
         Date.UTC(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate())) /
@@ -34,7 +36,7 @@ export default function ActivityHeatmap({
       result.push(week);
     }
     return { weeks: result };
-  }, [year]);
+  }, [weekStartsOn, year]);
 
   const max = Math.max(1, ...Object.values(counts));
   const monthLabels = weeks.map((week, index) => {
@@ -46,7 +48,7 @@ export default function ActivityHeatmap({
       : -1;
     return month === previousMonth ? '' : date.toLocaleString('default', { month: 'short' });
   });
-  const dayLabels = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  const dayLabels = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].slice(weekStartsOn).concat(['S', 'M', 'T', 'W', 'T', 'F', 'S'].slice(0, weekStartsOn));
 
   return (
     <View style={styles.wrapper}>

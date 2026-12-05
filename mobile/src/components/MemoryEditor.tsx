@@ -30,7 +30,7 @@ export default function MemoryEditor({
   memory,
   onClose,
 }: Props) {
-  const { theme } = useTheme();
+  const { theme, weekStartsOn } = useTheme();
   const [type, setType] = useState<MemoryType>(memory?.type ?? 'memo');
   const [content, setContent] = useState(memory?.content ?? '');
   const [amount, setAmount] = useState(
@@ -188,6 +188,7 @@ export default function MemoryEditor({
                 />
               </View>
               <DateField
+                weekStartsOn={weekStartsOn}
                 label="DATE"
                 value={occurredAt}
                 onChange={date => setOccurredAt(date)}
@@ -195,6 +196,7 @@ export default function MemoryEditor({
                 compact
               />
               <DateField
+                weekStartsOn={weekStartsOn}
                 label="TIME"
                 value={occurredAt}
                 onChange={date => {
@@ -226,6 +228,7 @@ export default function MemoryEditor({
           <>
             <View style={styles.memoDateFields}>
               <DateField
+                weekStartsOn={weekStartsOn}
                 label="DATE"
                 value={occurredAt}
                 onChange={date => setOccurredAt(date)}
@@ -233,6 +236,7 @@ export default function MemoryEditor({
                 compact
               />
               <DateField
+                weekStartsOn={weekStartsOn}
                 label="TIME"
                 value={occurredAt}
                 onChange={date => {

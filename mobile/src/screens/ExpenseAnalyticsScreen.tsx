@@ -9,6 +9,7 @@ import {
 import { Memory } from '../domain';
 import { AppText, Card, DateFilterField, Page } from '../components/ui';
 import { CompositeBarChart, DailyLineChart } from '../components/ExpenseCharts';
+import { useTheme } from '../theme';
 
 const EXPENSES_BATCH_SIZE = 40;
 
@@ -16,10 +17,10 @@ function dateKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-function getDefaultDateRange(now = new Date()) {
+function getDefaultDateRange(weekStartsOn: number, now = new Date()) {
   const since = new Date(now);
   since.setHours(0, 0, 0, 0);
-  since.setDate(since.getDate() - ((since.getDay() + 1) % 7));
+  since.setDate(since.getDate() - ((since.getDay() - weekStartsOn + 7) % 7));
   const until = new Date(since);
   until.setDate(until.getDate() + 6);
   return { since: dateKey(since), until: dateKey(until) };
@@ -33,8 +34,9 @@ const emptyAnalytics: ExpenseAnalytics = {
 };
 
 export default function ExpenseAnalyticsScreen() {
-  const [since, setSince] = useState(() => getDefaultDateRange().since);
-  const [until, setUntil] = useState(() => getDefaultDateRange().until);
+  const { weekStartsOn } = useTheme();
+  const [since, setSince] = useState(() => getDefaultDateRange(weekStartsOn).since);
+  const [until, setUntil] = useState(() => getDefaultDateRange(weekStartsOn).until);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [analytics, setAnalytics] = useState(emptyAnalytics);
   const [selectedDay, setSelectedDay] = useState<Memory[]>([]);
@@ -53,7 +55,7 @@ export default function ExpenseAnalyticsScreen() {
       setLoadingMore(false);
       setFailure(null);
       setSelectedDay([]);
-      const fallback = getDefaultDateRange();
+      const fallback = getDefaultDateRange(weekStartsOn);
       getExpenseAnalytics(since, until, fallback.since, fallback.until)
         .then(async nextAnalytics => {
           if (!active) return;
@@ -91,18 +93,18 @@ export default function ExpenseAnalyticsScreen() {
       return () => {
         active = false;
       };
-    }, [selectedDate, since, until]),
+    }, [selectedDate, since, until, weekStartsOn]),
   );
 
   useFocusEffect(
     useCallback(
       () => () => {
-        const range = getDefaultDateRange();
+        const range = getDefaultDateRange(weekStartsOn);
         setSince(range.since);
         setUntil(range.until);
         setSelectedDate(null);
       },
-      [],
+      [weekStartsOn],
     ),
   );
 
@@ -141,6 +143,7 @@ export default function ExpenseAnalyticsScreen() {
       <View style={styles.dates}>
         <View style={styles.dateSlot}>
           <DateFilterField
+            weekStartsOn={weekStartsOn}
             label="SINCE"
             value={since}
             compact
@@ -153,6 +156,7 @@ export default function ExpenseAnalyticsScreen() {
         </View>
         <View style={styles.dateSlot}>
           <DateFilterField
+            weekStartsOn={weekStartsOn}
             label="UNTIL"
             value={until}
             compact

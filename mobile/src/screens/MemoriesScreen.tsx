@@ -70,7 +70,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 export default function MemoriesScreen({
 	onEdit,
 }: Props) {
-	const { theme } = useTheme();
+	const { theme, weekStartsOn } = useTheme();
 	const [tab, setTab] = useState<'memories' | 'analytics'>('memories');
 	const [query, setQuery] = useState('');
 	const [since, setSince] = useState('');
@@ -238,6 +238,7 @@ export default function MemoriesScreen({
 					<View style={styles.dateRow}>
 						<View style={styles.dateFilters}>
 							<DateFilterField
+								weekStartsOn={weekStartsOn}
 								label="SINCE"
 								value={since}
 								onChange={setSince}
@@ -247,6 +248,7 @@ export default function MemoriesScreen({
 								showYear
 							/>
 							<DateFilterField
+								weekStartsOn={weekStartsOn}
 								label="UNTIL"
 								value={until}
 								onChange={setUntil}
@@ -391,7 +393,7 @@ export default function MemoriesScreen({
 									</Pressable>
 								</View>
 							</View>
-							<ActivityHeatmap counts={activityCounts} year={heatmapYear} />
+							<ActivityHeatmap counts={activityCounts} year={heatmapYear} weekStartsOn={weekStartsOn} />
 							<AppText muted style={styles.hint}>
 								{stats.count} matching memories across your selected
 								filters.

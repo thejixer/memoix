@@ -32,7 +32,7 @@ export default function PersonEditorScreen({
   person: Person | null;
   onClose: () => void;
 }) {
-  const { theme } = useTheme();
+  const { theme, weekStartsOn } = useTheme();
   const [tab, setTab] = useState<'memories' | 'edit'>(person ? 'memories' : 'edit');
   const [fullName, setFullName] = useState(person?.fullName ?? '');
   const [mentionKey, setMentionKey] = useState(person?.mentionKey ?? '');
@@ -287,6 +287,7 @@ export default function PersonEditorScreen({
             placeholder="Display name"
           />
           <OptionalDateField
+            weekStartsOn={weekStartsOn}
             label="BIRTHDATE"
             value={birthdate ? new Date(`${birthdate}T12:00:00`) : null}
             onChange={date => setBirthdate(date ? localDateKey(date) : '')}

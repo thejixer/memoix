@@ -22,9 +22,9 @@ import { useAppLock } from '../AppLockProvider';
 export default function SettingsScreen() {
 	const [busy, setBusy] = useState(false);
 	const [expandedSection, setExpandedSection] = useState<
-		'appearance' | 'security' | 'backup' | 'about' | null
+		'appearance' | 'security' | 'preferences' | 'backup' | 'about' | null
 	>('appearance');
-	const { theme, themeName, setTheme } = useTheme();
+	const { theme, themeName, setTheme, weekStartsOn, setWeekStartsOn } = useTheme();
 	const {
 		enabled: appLockEnabled,
 		deviceAuthenticationAvailable,
@@ -122,7 +122,7 @@ export default function SettingsScreen() {
 		}
 	};
 
-	const toggleSection = (section: 'appearance' | 'security' | 'backup' | 'about') => {
+	const toggleSection = (section: 'appearance' | 'security' | 'preferences' | 'backup' | 'about') => {
 		setExpandedSection(current => (current === section ? null : section));
 	};
 
@@ -180,6 +180,20 @@ export default function SettingsScreen() {
 										</AppText>
 									</Pressable>
 								);
+							})}
+						</View>
+					</View>
+				) : null}
+			</Card>
+			<Card>
+				<AccordionHeader title="PREFERENCES" expanded={expandedSection === 'preferences'} onPress={() => toggleSection('preferences')} />
+				{expandedSection === 'preferences' ? (
+					<View style={styles.sectionContent}>
+						<AppText bold>START OF THE WEEK</AppText>
+						<View style={styles.themeOptions}>
+							{['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((day, index) => {
+								const selected = weekStartsOn === index;
+								return <Pressable key={day} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => void setWeekStartsOn(index)} style={[styles.themeOption, { minHeight: 44, backgroundColor: selected ? theme.surfaceRaised : theme.surface, borderColor: selected ? theme.green : theme.border }]}><AppText bold={selected} accent={selected}>{day}</AppText></Pressable>;
 							})}
 						</View>
 					</View>
