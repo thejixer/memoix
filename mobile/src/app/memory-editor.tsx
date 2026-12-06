@@ -54,7 +54,10 @@ export default function MemoryEditorRoute() {
     <MemoryEditor
       key={memory?.id ?? 'new'}
       memory={memory}
-      onClose={() => router.back()}
+      onClose={() => {
+        if (memory) router.back();
+        else router.replace('/');
+      }}
     />
   );
 }

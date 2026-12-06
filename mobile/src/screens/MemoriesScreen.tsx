@@ -20,6 +20,7 @@ import ActivityHeatmap from '../components/ActivityHeatmap';
 import EntityInput from '../components/EntityInput';
 import MemoryCard from '../components/MemoryCard';
 import TopEntities from '../components/TopEntities';
+import TabBar from '../components/TabBar';
 import { AppText, Button, Card, DateFilterField, Page } from '../components/ui';
 
 type Props = {
@@ -316,22 +317,7 @@ export default function MemoriesScreen({
 					</View>
 				)}
 
-				<View style={[styles.tabs, { borderBottomColor: theme.border }]}>
-					{(['memories', 'analytics'] as const).map(item => (
-						<Pressable
-							key={item}
-							onPress={() => setTab(item)}
-							style={[
-								styles.tab,
-								tab === item && { borderBottomColor: theme.green },
-							]}
-						>
-							<AppText bold accent={tab === item}>
-								{item.toUpperCase()}
-							</AppText>
-						</Pressable>
-					))}
-				</View>
+				<TabBar items={['memories', 'analytics'] as const} selected={tab} onSelect={setTab} swipeEnabled />
 				{tab === 'memories' ? (
 					<View style={styles.list}>
 						{failure ? (
@@ -462,7 +448,6 @@ const styles = StyleSheet.create({
 		fontSize: 12,
 		lineHeight: 18,
 	},
-	tabs: { flexDirection: 'row', borderBottomWidth: 1 },
 	heatmapHeader: {
 		flexDirection: 'row',
 		alignItems: 'center',
@@ -471,13 +456,6 @@ const styles = StyleSheet.create({
 	yearNavigation: { flexDirection: 'row', alignItems: 'center', gap: 14 },
 	yearArrow: { fontSize: 24, lineHeight: 28 },
 	yearLabel: { fontSize: 14, minWidth: 42, textAlign: 'center' },
-	tab: {
-		flex: 1,
-		alignItems: 'center',
-		paddingVertical: 10,
-		borderBottomWidth: 2,
-		borderBottomColor: 'transparent',
-	},
 	list: { gap: 10 },
 	analytics: { gap: 12 },
 	statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

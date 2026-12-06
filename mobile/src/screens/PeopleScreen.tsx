@@ -13,6 +13,7 @@ import { PersonListItem, TagListItem, getAvatarUri, getPeopleListPage, getTagsLi
 import { Person, Tag } from '../domain';
 import { AppText, Button, Card, Page, TextField } from '../components/ui';
 import { useTheme } from '../theme';
+import TabBar from '../components/TabBar';
 
 const LIST_BATCH_SIZE = 40;
 const TAG_BATCH_SIZE = LIST_BATCH_SIZE * 2;
@@ -132,24 +133,7 @@ export default function PeopleScreen({
 					PEOPLE &amp; TAGS
 				</AppText>
 			</View>
-			<View style={[styles.tabs, { borderBottomColor: theme.border }]}>
-				{(['persons', 'tags'] as const).map(item => (
-					<Pressable
-						key={item}
-						accessibilityRole="tab"
-						accessibilityState={{ selected: tab === item }}
-						onPress={() => setTab(item)}
-						style={[
-							styles.tab,
-							tab === item && { borderBottomColor: theme.green },
-						]}
-					>
-						<AppText bold accent={tab === item}>
-							{item.toUpperCase()}
-						</AppText>
-					</Pressable>
-				))}
-			</View>
+			<TabBar items={['persons', 'tags'] as const} selected={tab} onSelect={setTab} swipeEnabled />
 			{failure ? <Card><AppText>{failure}</AppText></Card> : null}
 			{tab === 'persons' ? (
 				<>
@@ -291,17 +275,6 @@ function SearchIcon() {
 const styles = StyleSheet.create({
 	header: { flexDirection: 'row', alignItems: 'center' },
 	title: { fontSize: 19, letterSpacing: 1.5 },
-	tabs: {
-		flexDirection: 'row',
-		borderBottomWidth: 1,
-	},
-	tab: {
-		flex: 1,
-		alignItems: 'center',
-		paddingVertical: 10,
-		borderBottomWidth: 2,
-		borderBottomColor: 'transparent',
-	},
 	sectionHeader: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
 	searchField: { flex: 1, position: 'relative' },
 	searchInput: { paddingLeft: 38 },

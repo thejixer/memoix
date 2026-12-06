@@ -14,6 +14,7 @@ import { deleteMemory, saveMemory } from '../database';
 import { useTheme } from '../theme';
 import EntityInput from './EntityInput';
 import { AppText, Button, DateField, Page, TextField } from './ui';
+import TabBar from './TabBar';
 
 function formatAmountInput(value: string) {
   const [integer, ...fraction] = value.split('.');
@@ -164,17 +165,7 @@ export default function MemoryEditor({
           <AppText bold accent>{memory ? 'EDIT MEMORY' : 'NEW MEMORY'}</AppText>
           <View style={styles.headerSpacer} />
         </View>
-        <View style={styles.typeRow}>
-          {(['memo', 'expense'] as const).map(item => (
-            <Button
-              key={item}
-              title={item.toUpperCase()}
-              secondary={type !== item}
-              onPress={() => setType(item)}
-              style={styles.typeButton}
-            />
-          ))}
-        </View>
+        <TabBar items={['memo', 'expense'] as const} selected={type} onSelect={setType} swipeEnabled />
         {type === 'expense' ? (
           <>
             <View style={styles.expenseFields}>
@@ -291,8 +282,6 @@ const styles = StyleSheet.create({
     minHeight: 36,
   },
   headerSpacer: { width: 52 },
-  typeRow: { flexDirection: 'row', gap: 8 },
-  typeButton: { flex: 1 },
   memoDateFields: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   expenseFields: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   amountField: { flex: 1.1, minWidth: 0 },

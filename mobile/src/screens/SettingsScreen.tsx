@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
 	Alert,
 	Linking,
+	Modal,
 	Platform,
 	Pressable,
 	StyleSheet,
@@ -21,6 +22,7 @@ import { useAppLock } from '../AppLockProvider';
 
 export default function SettingsScreen() {
 	const [busy, setBusy] = useState(false);
+	const [weekStartMenuOpen, setWeekStartMenuOpen] = useState(false);
 	const [expandedSection, setExpandedSection] = useState<
 		'appearance' | 'security' | 'preferences' | 'backup' | 'about' | null
 	>('appearance');
@@ -189,13 +191,29 @@ export default function SettingsScreen() {
 				<AccordionHeader title="PREFERENCES" expanded={expandedSection === 'preferences'} onPress={() => toggleSection('preferences')} />
 				{expandedSection === 'preferences' ? (
 					<View style={styles.sectionContent}>
-						<AppText bold>START OF THE WEEK</AppText>
-						<View style={styles.themeOptions}>
-							{['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((day, index) => {
-								const selected = weekStartsOn === index;
-								return <Pressable key={day} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => void setWeekStartsOn(index)} style={[styles.themeOption, { minHeight: 44, backgroundColor: selected ? theme.surfaceRaised : theme.surface, borderColor: selected ? theme.green : theme.border }]}><AppText bold={selected} accent={selected}>{day}</AppText></Pressable>;
-							})}
+						<View style={styles.preferenceRow}>
+							<AppText bold style={styles.preferenceLabel}>START OF THE WEEK</AppText>
+							<Pressable
+								accessibilityRole="button"
+								accessibilityLabel={`Start of the week: ${weekDays[weekStartsOn]}`}
+								accessibilityState={{ expanded: weekStartMenuOpen }}
+								onPress={() => setWeekStartMenuOpen(true)}
+								style={[styles.weekStartSelect, { backgroundColor: theme.surface, borderColor: theme.border }]}
+							>
+								<AppText>{weekDays[weekStartsOn]}</AppText>
+								<Svg width={16} height={16} viewBox="0 0 24 24" fill="none"><Path d="m6 9 6 6 6-6" stroke={theme.muted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+							</Pressable>
 						</View>
+						<Modal visible={weekStartMenuOpen} transparent animationType="fade" onRequestClose={() => setWeekStartMenuOpen(false)}>
+							<Pressable style={styles.selectOverlay} onPress={() => setWeekStartMenuOpen(false)}>
+								<View style={[styles.selectMenu, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+									{weekDays.map((day, index) => {
+										const selected = weekStartsOn === index;
+										return <Pressable key={day} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => { void setWeekStartsOn(index); setWeekStartMenuOpen(false); }} style={[styles.selectOption, selected && { backgroundColor: theme.surfaceRaised }]}><AppText accent={selected} bold={selected}>{day}</AppText></Pressable>;
+									})}
+								</View>
+							</Pressable>
+						</Modal>
 					</View>
 				) : null}
 			</Card>
@@ -323,6 +341,8 @@ export default function SettingsScreen() {
 	);
 }
 
+const weekDays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
 function AccordionHeader({
 	title,
 	expanded,
@@ -365,6 +385,12 @@ const styles = StyleSheet.create({
 		justifyContent: 'space-between',
 	},
 	sectionContent: { gap: 12, paddingTop: 12 },
+	preferenceRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+	preferenceLabel: { flex: 1 },
+	weekStartSelect: { minWidth: 140, minHeight: 44, borderWidth: 1, borderRadius: 6, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
+	selectOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: '#0008' },
+	selectMenu: { width: '100%', maxWidth: 360, borderWidth: 1, borderRadius: 8, paddingVertical: 6 },
+	selectOption: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
 	securityRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
 	securityCopy: { flex: 1, gap: 4 },
 	securityHint: { fontSize: 11 },
