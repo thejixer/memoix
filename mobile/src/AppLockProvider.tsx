@@ -15,6 +15,7 @@ import AppLockGate from './components/AppLockGate';
 
 const APP_LOCK_KEY = 'memoix.app-lock.enabled';
 const SCREEN_CAPTURE_KEY = 'memoix-app-lock';
+const AUTHENTICATION_GRACE_PERIOD_MS = 2 * 60 * 1000;
 
 type AppLockContextValue = {
   enabled: boolean;
@@ -69,6 +70,8 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
   const busyRef = useRef(false);
   const autoPromptedRef = useRef(false);
   const authErrorRef = useRef<string | null>(null);
+  const authenticatedAtRef = useRef<number | null>(null);
+  const authenticationExpiryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const setEnabledState = useCallback((value: boolean) => {
     enabledRef.current = value;
@@ -79,6 +82,22 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
     authErrorRef.current = value;
     setAuthError(value);
   }, []);
+
+  const clearAuthenticationExpiryTimer = useCallback(() => {
+    if (authenticationExpiryTimerRef.current) {
+      clearTimeout(authenticationExpiryTimerRef.current);
+      authenticationExpiryTimerRef.current = null;
+    }
+  }, []);
+
+  const startAuthenticationGracePeriod = useCallback(() => {
+    authenticatedAtRef.current = Date.now();
+    clearAuthenticationExpiryTimer();
+    authenticationExpiryTimerRef.current = setTimeout(() => {
+      if (!enabledRef.current) return;
+      setLocked(true);
+    }, AUTHENTICATION_GRACE_PERIOD_MS);
+  }, [clearAuthenticationExpiryTimer]);
 
   const initialize = useCallback(async () => {
     try {
@@ -125,7 +144,10 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
         fallbackLabel: 'Use device passcode',
         ...(Platform.OS === 'android' ? { biometricsSecurityLevel: 'strong' as const } : {}),
       });
-      if (result.success) return true;
+      if (result.success) {
+        startAuthenticationGracePeriod();
+        return true;
+      }
       const message = result.error === 'user_cancel'
         ? 'Authentication cancelled. Memoix remains locked.'
         : result.error === 'lockout'
@@ -140,7 +162,7 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
       busyRef.current = false;
       setBusy(false);
     }
-  }, [setAuthErrorState]);
+  }, [setAuthErrorState, startAuthenticationGracePeriod]);
 
   const unlock = useCallback(async () => {
     if (await promptForAuthentication()) {
@@ -163,17 +185,20 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
         ? initialState
         : 'active';
     const subscription = AppState.addEventListener('change', nextState => {
-      if (nextState === 'background' && enabledRef.current) {
-        setLocked(true);
-        setAuthErrorState(null);
-      }
       if (previousState === 'background' && nextState === 'active' && enabledRef.current) {
-        void unlock();
+        const authenticatedAt = authenticatedAtRef.current;
+        if (authenticatedAt === null || Date.now() - authenticatedAt >= AUTHENTICATION_GRACE_PERIOD_MS) {
+          setLocked(true);
+          setAuthErrorState(null);
+          void unlock();
+        }
       }
       previousState = nextState;
     });
     return () => subscription.remove();
   }, [setAuthErrorState, unlock]);
+
+  useEffect(() => () => clearAuthenticationExpiryTimer(), [clearAuthenticationExpiryTimer]);
 
   const enable = useCallback(async () => {
     const available = await checkDeviceAuthentication();
@@ -210,9 +235,11 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
       throw error;
     }
     setEnabledState(false);
+    authenticatedAtRef.current = null;
+    clearAuthenticationExpiryTimer();
     setLocked(false);
     setAuthErrorState(null);
-  }, [promptForAuthentication, setAuthErrorState, setEnabledState]);
+  }, [clearAuthenticationExpiryTimer, promptForAuthentication, setAuthErrorState, setEnabledState]);
 
   if (!ready) {
     return <AppLockGate mode="loading" />;
