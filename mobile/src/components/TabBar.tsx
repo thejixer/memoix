@@ -1,4 +1,5 @@
-import { GestureResponderEvent, Pressable, StyleSheet, View } from 'react-native';
+import { PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { useMemo } from 'react';
 import { AppText } from './ui';
 import { useTheme } from '../theme';
 
@@ -15,25 +16,20 @@ export default function TabBar<T extends string>({
 }) {
   const { theme } = useTheme();
   const selectedIndex = items.indexOf(selected);
-  let touchStart: { x: number; y: number } | null = null;
-  const handleTouchStart = (event: GestureResponderEvent) => {
-    touchStart = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
-  };
-  const handleTouchEnd = (event: GestureResponderEvent) => {
-    if (!touchStart) return;
-    const dx = event.nativeEvent.pageX - touchStart.x;
-    const dy = event.nativeEvent.pageY - touchStart.y;
-    touchStart = null;
-    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
-    const nextIndex = Math.max(0, Math.min(items.length - 1, selectedIndex + (dx < 0 ? 1 : -1)));
-    if (nextIndex !== selectedIndex) onSelect(items[nextIndex]);
-  };
+  const panResponder = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_event, gesture) =>
+      swipeEnabled && Math.abs(gesture.dx) > 12 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.3,
+    onPanResponderRelease: (_event, gesture) => {
+      if (Math.abs(gesture.dx) < 45 || items.length < 2) return;
+      const nextIndex = Math.max(0, Math.min(items.length - 1, selectedIndex + (gesture.dx < 0 ? 1 : -1)));
+      if (nextIndex !== selectedIndex) onSelect(items[nextIndex]);
+    },
+  }), [items, onSelect, selectedIndex, swipeEnabled]);
   return (
     <View
       style={[styles.tabs, { borderBottomColor: theme.border }]}
       accessibilityRole="tablist"
-      onTouchStart={swipeEnabled ? handleTouchStart : undefined}
-      onTouchEnd={swipeEnabled ? handleTouchEnd : undefined}
+      {...(swipeEnabled ? panResponder.panHandlers : {})}
     >
       {items.map(item => (
         <Pressable
