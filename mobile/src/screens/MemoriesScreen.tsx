@@ -21,7 +21,7 @@ import EntityInput from '../components/EntityInput';
 import MemoryCard from '../components/MemoryCard';
 import TopEntities from '../components/TopEntities';
 import TabBar from '../components/TabBar';
-import { AppText, Button, Card, DateFilterField, Page } from '../components/ui';
+import { AppText, Button, Card, DateFilterField, KPICard, Page } from '../components/ui';
 
 type Props = {
 	onEdit: (memory: Memory) => void;
@@ -53,19 +53,6 @@ function dateLabel(value: string) {
 function days(value: number) {
 	if (value < 1) return `${(value * 24).toFixed(2)} h`;
 	return `${value.toFixed(2)} d`;
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-	return (
-		<Card style={styles.stat}>
-			<AppText muted style={styles.statLabel}>
-				{label}
-			</AppText>
-			<AppText bold accent style={styles.statValue}>
-				{value}
-			</AppText>
-		</Card>
-	);
 }
 
 export default function MemoriesScreen({
@@ -388,23 +375,17 @@ export default function MemoriesScreen({
 							</AppText>
 						</Card>
 						<View style={styles.statsGrid}>
-							<Stat label="TOTAL" value={String(stats.count)} />
-							<Stat label="MEAN GAP" value={days(stats.mean)} />
-							<Stat label="MEDIAN GAP" value={days(stats.median)} />
-							<Stat label="STDV" value={days(stats.standardDeviation)} />
-							<Stat label="MIN GAP" value={days(stats.minimum)} />
-							<Stat label="MAX GAP" value={days(stats.maximum)} />
+							<KPICard label="TOTAL" value={String(stats.count)} />
+							<KPICard label="MEAN GAP" value={days(stats.mean)} />
+							<KPICard label="MEDIAN GAP" value={days(stats.median)} />
+							<KPICard label="STDV" value={days(stats.standardDeviation)} />
+							<KPICard label="MIN GAP" value={days(stats.minimum)} />
+							<KPICard label="MAX GAP" value={days(stats.maximum)} />
 						</View>
-						<Card>
-							<AppText muted>FIRST MEMORY</AppText>
-							<AppText accent>
-								{stats.firstDate ? dateLabel(stats.firstDate) : '—'}
-							</AppText>
-							<AppText muted>LAST MEMORY</AppText>
-							<AppText accent>
-								{stats.lastDate ? dateLabel(stats.lastDate) : '—'}
-							</AppText>
-						</Card>
+						<View style={styles.statsGrid}>
+							<KPICard label="FIRST MEMORY" value={stats.firstDate ? dateLabel(stats.firstDate) : '—'} />
+							<KPICard label="LAST MEMORY" value={stats.lastDate ? dateLabel(stats.lastDate) : '—'} />
+						</View>
 					</View>
 				)}
 			</Page>
@@ -459,9 +440,6 @@ const styles = StyleSheet.create({
 	yearArrow: { fontSize: 24, lineHeight: 28 },
 	yearLabel: { fontSize: 14, minWidth: 42, textAlign: 'center' },
 	list: { gap: 10 },
-	analytics: { gap: 12 },
-	statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-	stat: { width: '48%', minHeight: 78, justifyContent: 'space-between' },
-	statLabel: { fontSize: 10 },
-	statValue: { fontSize: 18 },
+	analytics: { gap: 10 },
+	statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
 });

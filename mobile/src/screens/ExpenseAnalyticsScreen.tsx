@@ -7,7 +7,7 @@ import {
   getExpensesOnDate,
 } from '../database';
 import { Memory } from '../domain';
-import { AppText, Card, DateFilterField, Page } from '../components/ui';
+import { AppText, Card, DateFilterField, KPICard, Page } from '../components/ui';
 import { CompositeBarChart, DailyLineChart } from '../components/ExpenseCharts';
 import { useTheme } from '../theme';
 
@@ -171,19 +171,18 @@ export default function ExpenseAnalyticsScreen() {
       {failure ? <Card><AppText>{failure}</AppText></Card> : null}
       <View style={styles.statsGrid}>
         {[
-          ['TOTAL', analytics.total],
-          ['MEAN', dailyMean],
-          ['MEDIAN', dailyMedian],
-          ['STDV', dailyStdDev],
-          ['MAX DAY', maxDay?.total ?? 0],
-          ['MIN DAY', minDay?.total ?? 0],
-        ].map(([label, amount]) => (
-          <Card key={String(label)} style={styles.stat}>
-            <AppText muted style={styles.statLabel}>{label}</AppText>
-            <AppText bold accent style={styles.statValue}>
-              {Number(amount).toLocaleString(undefined, { maximumFractionDigits: 2 })}
-            </AppText>
-          </Card>
+          { label: 'TOTAL', value: analytics.total },
+          { label: 'MEAN', value: dailyMean },
+          { label: 'MEDIAN', value: dailyMedian },
+          { label: 'STDV', value: dailyStdDev },
+          { label: 'MAX DAY', value: maxDay?.total ?? 0 },
+          { label: 'MIN DAY', value: minDay?.total ?? 0 },
+        ].map(({ label, value }) => (
+          <KPICard
+            key={label}
+            label={label}
+            value={value.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+          />
         ))}
       </View>
       <DailyLineChart
@@ -240,10 +239,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 18, letterSpacing: 1 },
   dates: { flexDirection: 'row', width: '100%', gap: 8 },
   dateSlot: { width: '48%' },
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  stat: { width: '48%', minHeight: 76, justifyContent: 'space-between' },
-  statLabel: { fontSize: 10 },
-  statValue: { fontSize: 16 },
+  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   dayTotal: {
     flexDirection: 'row',
     alignItems: 'center',

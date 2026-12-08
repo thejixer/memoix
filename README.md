@@ -59,7 +59,7 @@ The Android GitHub Actions workflow runs typecheck and lint, then builds a relea
 ```text
 mobile/src/app/          Expo Router route definitions and tab navigation
 mobile/src/screens/      Screen-level workflows
-mobile/src/components/   Reusable React Native UI components, including floating-label text and picker fields
+mobile/src/components/   Reusable React Native UI components, including floating-label fields and KPI cards
 mobile/src/database.ts   SQLite schema, queries, writes, backup, and restore
 mobile/src/domain.ts     Data types, marker parsing, filtering, and statistics
 mobile/src/theme.ts      Theme palettes and theme context

@@ -379,6 +379,36 @@ export function FloatingFieldFrame({
   );
 }
 
+export function KPICard({
+  label,
+  value,
+  style,
+  valueStyle,
+}: {
+  label: string;
+  value: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  valueStyle?: StyleProp<TextStyle>;
+}) {
+  const { theme } = useTheme();
+  return (
+    <View
+      style={[
+        styles.kpiCard,
+        { backgroundColor: theme.surface, borderColor: theme.border },
+        style,
+      ]}
+    >
+      <View style={[styles.kpiLabel, { backgroundColor: theme.surface }]}>
+        <AppText muted>{label}</AppText>
+      </View>
+      <AppText bold accent style={[styles.kpiValue, valueStyle]}>
+        {value}
+      </AppText>
+    </View>
+  );
+}
+
 export function DateField({
   label,
   value,
@@ -766,6 +796,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   floatingError: { fontSize: 11, lineHeight: 16, paddingHorizontal: 12 },
+  kpiCard: {
+    position: 'relative',
+    width: '48%',
+    minHeight: 54,
+    borderWidth: 1,
+    borderRadius: 9,
+    paddingHorizontal: 10,
+    paddingTop: 12,
+    paddingBottom: 8,
+    justifyContent: 'center',
+  },
+  kpiLabel: {
+    position: 'absolute',
+    top: -10,
+    left: 10,
+    zIndex: 1,
+    paddingHorizontal: 4,
+  },
+  kpiValue: { fontSize: 16 },
   compactExpenseDateField: { gap: 6 },
   compactExpenseDateText: { fontSize: 10 },
   input: {
