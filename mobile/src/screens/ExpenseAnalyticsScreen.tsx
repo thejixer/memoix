@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 18, letterSpacing: 1 },
   dates: { flexDirection: 'row', width: '100%', gap: 8 },
   dateSlot: { width: '48%' },
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 6, rowGap: 10 },
   dayTotal: {
     flexDirection: 'row',
     alignItems: 'center',

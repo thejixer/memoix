@@ -360,7 +360,7 @@ export function FloatingFieldFrame({
                 {
                   translateY: labelProgress.interpolate({
                     inputRange: [0, 1],
-                    outputRange: [17, -9],
+                    outputRange: [17, -7],
                   }),
                 },
               ],
@@ -801,17 +801,17 @@ const styles = StyleSheet.create({
   kpiCard: {
     position: 'relative',
     width: '48%',
-    minHeight: 54,
+    minHeight: 52,
     borderWidth: 1,
     borderRadius: 9,
     paddingHorizontal: 10,
-    paddingTop: 12,
-    paddingBottom: 8,
+    paddingTop: 10,
+    paddingBottom: 6,
     justifyContent: 'center',
   },
   kpiLabel: {
     position: 'absolute',
-    top: -10,
+    top: -8,
     left: 10,
     zIndex: 1,
     paddingHorizontal: 4,

@@ -441,5 +441,5 @@ const styles = StyleSheet.create({
 	yearLabel: { fontSize: 14, minWidth: 42, textAlign: 'center' },
 	list: { gap: 10 },
 	analytics: { gap: 10 },
-	statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+	statsGrid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 6, rowGap: 10 },
 });
