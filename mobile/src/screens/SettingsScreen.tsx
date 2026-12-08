@@ -24,8 +24,8 @@ export default function SettingsScreen() {
 	const [busy, setBusy] = useState(false);
 	const [weekStartMenuOpen, setWeekStartMenuOpen] = useState(false);
 	const [expandedSection, setExpandedSection] = useState<
-		'appearance' | 'security' | 'preferences' | 'backup' | 'about' | null
-	>('appearance');
+		'security' | 'preferences' | 'backup' | 'about' | null
+	>('preferences');
 	const { theme, themeName, setTheme, weekStartsOn, setWeekStartsOn } = useTheme();
 	const {
 		enabled: appLockEnabled,
@@ -124,73 +124,54 @@ export default function SettingsScreen() {
 		}
 	};
 
-	const toggleSection = (section: 'appearance' | 'security' | 'preferences' | 'backup' | 'about') => {
+	const toggleSection = (section: 'security' | 'preferences' | 'backup' | 'about') => {
 		setExpandedSection(current => (current === section ? null : section));
 	};
 
 	return (
-		<Page>
-			<AppText bold accent style={styles.title}>
-				SETTINGS
-			</AppText>
-			<Card>
-				<AccordionHeader
-					title="APPEARANCE"
-					expanded={expandedSection === 'appearance'}
-					onPress={() => toggleSection('appearance')}
-				/>
-				{expandedSection === 'appearance' ? (
-					<View style={styles.sectionContent}>
-						<View style={styles.themeOptions}>
-							{themeNames.map(option => {
-								const palette = themes[option];
-								const selected = themeName === option;
-								return (
-									<Pressable
-										key={option}
-										accessibilityRole="radio"
-										accessibilityState={{ selected }}
-										onPress={() => void chooseTheme(option)}
-										style={[
-											styles.themeOption,
-											{
-												backgroundColor: selected
-													? theme.surfaceRaised
-													: theme.surface,
-												borderColor: selected ? theme.green : theme.border,
-											},
-										]}
-									>
-										<View style={styles.themeSwatches}>
-											{[
-												palette.background,
-												palette.surface,
-												palette.green,
-												palette.muted,
-											].map(color => (
-												<View
-													key={color}
-													style={[
-														styles.themeSwatch,
-														{ backgroundColor: color },
-													]}
-												/>
-											))}
-										</View>
-										<AppText bold={selected} accent={selected}>
-											{option}
-										</AppText>
-									</Pressable>
-								);
-							})}
-						</View>
-					</View>
-				) : null}
-			</Card>
-			<Card>
+		<Page style={styles.settingsPage}>
+			<View style={styles.pageHeading}>
+				<AppText bold style={styles.title}>Settings</AppText>
+				<AppText muted>Personalize your Memoix experience</AppText>
+			</View>
+			<Card style={styles.settingsCard}>
 				<AccordionHeader title="PREFERENCES" expanded={expandedSection === 'preferences'} onPress={() => toggleSection('preferences')} />
 				{expandedSection === 'preferences' ? (
 					<View style={styles.sectionContent}>
+						<View style={styles.preferenceGroup}>
+							<AppText bold muted style={styles.groupLabel}>APPEARANCE</AppText>
+							<View style={styles.themeOptions}>
+								{themeNames.map(option => {
+									const palette = themes[option];
+									const selected = themeName === option;
+									return (
+										<Pressable
+											key={option}
+											accessibilityRole="radio"
+											accessibilityState={{ selected }}
+											onPress={() => void chooseTheme(option)}
+											style={[
+												styles.themeOption,
+												{
+													backgroundColor: selected ? theme.surfaceRaised : theme.surface,
+													borderColor: selected ? theme.green : theme.border,
+												},
+											]}
+										>
+											<AppText bold={selected} accent={selected} style={styles.themeName} numberOfLines={1}>
+												{option}
+											</AppText>
+											<View style={styles.themeSwatches}>
+												{[palette.background, palette.surface, palette.green, palette.muted].map((color, index) => (
+													<View key={`${option}-${index}`} style={[styles.themeSwatch, { backgroundColor: color }]} />
+												))}
+											</View>
+										</Pressable>
+									);
+								})}
+							</View>
+						</View>
+						<View style={[styles.preferenceDivider, { backgroundColor: theme.border }]} />
 						<View style={styles.preferenceRow}>
 							<AppText bold style={styles.preferenceLabel}>START OF THE WEEK</AppText>
 							<Pressable
@@ -217,7 +198,7 @@ export default function SettingsScreen() {
 					</View>
 				) : null}
 			</Card>
-			<Card>
+			<Card style={styles.settingsCard}>
 				<AccordionHeader
 					title="SECURITY"
 					expanded={expandedSection === 'security'}
@@ -249,7 +230,7 @@ export default function SettingsScreen() {
 					</View>
 				) : null}
 			</Card>
-			<Card>
+			<Card style={styles.settingsCard}>
 				<AccordionHeader
 					title="BACKUP & RESTORE"
 					expanded={expandedSection === 'backup'}
@@ -310,7 +291,7 @@ export default function SettingsScreen() {
 					</View>
 				) : null}
 			</Card>
-			<Card>
+			<Card style={styles.settingsCard}>
 				<AccordionHeader
 					title="ABOUT"
 					expanded={expandedSection === 'about'}
@@ -377,17 +358,23 @@ function AccordionHeader({
 }
 
 const styles = StyleSheet.create({
-	title: { fontSize: 19, letterSpacing: 1.5 },
+	settingsPage: { gap: 10, paddingHorizontal: 18 },
+	pageHeading: { gap: 2, marginBottom: 4 },
+	title: { fontSize: 27, lineHeight: 34, letterSpacing: -0.4 },
+	settingsCard: { paddingHorizontal: 14, paddingVertical: 6, gap: 0, borderRadius: 12 },
 	accordionHeader: {
-		minHeight: 40,
+		minHeight: 44,
 		flexDirection: 'row',
 		alignItems: 'center',
 		justifyContent: 'space-between',
 	},
-	sectionContent: { gap: 12, paddingTop: 12 },
+	sectionContent: { gap: 12, paddingTop: 10, paddingBottom: 8 },
+	preferenceGroup: { gap: 8 },
+	groupLabel: { fontSize: 11, letterSpacing: 1 },
+	preferenceDivider: { height: StyleSheet.hairlineWidth, marginVertical: 1 },
 	preferenceRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 	preferenceLabel: { flex: 1 },
-	weekStartSelect: { minWidth: 140, minHeight: 44, borderWidth: 1, borderRadius: 6, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
+	weekStartSelect: { minWidth: 140, minHeight: 42, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
 	selectOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: '#0008' },
 	selectMenu: { width: '100%', maxWidth: 360, borderWidth: 1, borderRadius: 8, paddingVertical: 6 },
 	selectOption: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
@@ -399,13 +386,17 @@ const styles = StyleSheet.create({
 	themeOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 	themeOption: {
 		flexGrow: 1,
-		flexBasis: '45%',
-		minHeight: 76,
+		flexBasis: '46%',
+		minHeight: 50,
+		flexDirection: 'row',
+		alignItems: 'center',
+		justifyContent: 'space-between',
 		borderWidth: 1,
-		borderRadius: 6,
-		padding: 10,
-		gap: 8,
+		borderRadius: 9,
+		paddingHorizontal: 10,
+		gap: 5,
 	},
-	themeSwatches: { flexDirection: 'row', gap: 5 },
-	themeSwatch: { width: 14, height: 14, borderRadius: 7 },
+	themeName: { flexShrink: 1, fontSize: 12 },
+	themeSwatches: { flexDirection: 'row', gap: 4 },
+	themeSwatch: { width: 11, height: 11, borderRadius: 6 },
 });
