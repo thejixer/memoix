@@ -71,7 +71,6 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
   const autoPromptedRef = useRef(false);
   const authErrorRef = useRef<string | null>(null);
   const authenticatedAtRef = useRef<number | null>(null);
-  const authenticationExpiryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const setEnabledState = useCallback((value: boolean) => {
     enabledRef.current = value;
@@ -83,21 +82,9 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
     setAuthError(value);
   }, []);
 
-  const clearAuthenticationExpiryTimer = useCallback(() => {
-    if (authenticationExpiryTimerRef.current) {
-      clearTimeout(authenticationExpiryTimerRef.current);
-      authenticationExpiryTimerRef.current = null;
-    }
-  }, []);
-
-  const startAuthenticationGracePeriod = useCallback(() => {
+  const recordSuccessfulAuthentication = useCallback(() => {
     authenticatedAtRef.current = Date.now();
-    clearAuthenticationExpiryTimer();
-    authenticationExpiryTimerRef.current = setTimeout(() => {
-      if (!enabledRef.current) return;
-      setLocked(true);
-    }, AUTHENTICATION_GRACE_PERIOD_MS);
-  }, [clearAuthenticationExpiryTimer]);
+  }, []);
 
   const initialize = useCallback(async () => {
     try {
@@ -145,7 +132,7 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
         ...(Platform.OS === 'android' ? { biometricsSecurityLevel: 'strong' as const } : {}),
       });
       if (result.success) {
-        startAuthenticationGracePeriod();
+        recordSuccessfulAuthentication();
         return true;
       }
       const message = result.error === 'user_cancel'
@@ -162,7 +149,7 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
       busyRef.current = false;
       setBusy(false);
     }
-  }, [setAuthErrorState, startAuthenticationGracePeriod]);
+  }, [recordSuccessfulAuthentication, setAuthErrorState]);
 
   const unlock = useCallback(async () => {
     if (await promptForAuthentication()) {
@@ -197,8 +184,6 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
     });
     return () => subscription.remove();
   }, [setAuthErrorState, unlock]);
-
-  useEffect(() => () => clearAuthenticationExpiryTimer(), [clearAuthenticationExpiryTimer]);
 
   const enable = useCallback(async () => {
     const available = await checkDeviceAuthentication();
@@ -236,10 +221,9 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
     }
     setEnabledState(false);
     authenticatedAtRef.current = null;
-    clearAuthenticationExpiryTimer();
     setLocked(false);
     setAuthErrorState(null);
-  }, [clearAuthenticationExpiryTimer, promptForAuthentication, setAuthErrorState, setEnabledState]);
+  }, [promptForAuthentication, setAuthErrorState, setEnabledState]);
 
   if (!ready) {
     return <AppLockGate mode="loading" />;
