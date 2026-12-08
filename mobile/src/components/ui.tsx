@@ -1,4 +1,4 @@
-import { ReactNode, RefObject, useEffect, useRef, useState } from 'react';
+import { ReactNode, RefObject, useEffect, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -292,7 +292,9 @@ export function FloatingFieldFrame({
 }) {
   const { theme } = useTheme();
   const hasError = Boolean(error);
-  const labelProgress = useRef(new Animated.Value(floatLabel ? 1 : 0)).current;
+  const [labelProgress] = useState(
+    () => new Animated.Value(floatLabel ? 1 : 0),
+  );
   const borderColor = hasError
     ? theme.danger
     : focused
