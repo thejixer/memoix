@@ -12,7 +12,7 @@ import { Memory, Tag } from '../domain';
 import { useTheme } from '../theme';
 import MemoryCard from '../components/MemoryCard';
 import TopEntities from '../components/TopEntities';
-import { AppText, Button, Card, Page, TextField } from '../components/ui';
+import { AppText, Button, Card, FloatingTextField, Page } from '../components/ui';
 
 const MEMORY_BATCH_SIZE = 40;
 const SCROLL_LOAD_THRESHOLD = 240;
@@ -189,8 +189,8 @@ export default function TagEditorScreen({
         </View>
       ) : (
         <View style={styles.form}>
-          <TextField
-            label="TAG NAME"
+          <FloatingTextField
+            label="Name"
             value={name}
             onChangeText={setName}
             autoCapitalize="none"

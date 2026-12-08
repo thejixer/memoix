@@ -265,6 +265,8 @@ export default function MemoriesScreen({
 				<View style={styles.filterRow}>
 					<View style={styles.search}>
 						<EntityInput
+							label="Filter by"
+							floatingLabel
 							value={query}
 							onChangeText={setQuery}
 							loadSuggestions={getEntitySuggestions}

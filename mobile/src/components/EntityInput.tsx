@@ -12,7 +12,7 @@ import {
 import Svg, { Circle, Path } from 'react-native-svg';
 import { EntitySuggestion, getEntitySuggestions } from '../database';
 import { useTheme } from '../theme';
-import { AppText } from './ui';
+import { AppText, FloatingFieldFrame } from './ui';
 
 type Props = {
   label?: string;
@@ -23,6 +23,7 @@ type Props = {
     query: string,
   ) => Promise<EntitySuggestion[]>;
   multiline?: boolean;
+  floatingLabel?: boolean;
   showMarkerDock?: boolean;
   onMarkerDockReady?: (dock: ReactNode | null) => void;
   onFocus?: () => void;
@@ -75,6 +76,7 @@ export default function EntityInput({
   onChangeText,
   loadSuggestions = getEntitySuggestions,
   multiline = false,
+  floatingLabel = false,
   showMarkerDock = true,
   onMarkerDockReady,
   onFocus,
@@ -82,6 +84,7 @@ export default function EntityInput({
 }: Props) {
   const { theme } = useTheme();
   const inputRef = useRef<TextInputInstance>(null);
+  const [focused, setFocused] = useState(false);
   const [selection, setSelection] = useState({ start: value.length, end: value.length });
   const [loadedSuggestions, setLoadedSuggestions] = useState<{
     key: string;
@@ -107,7 +110,7 @@ export default function EntityInput({
   const caretY = caret ? 10 + caret.line.y + caret.line.height - inputScrollY : 0;
   const caretPrefix = multiline ? caret?.prefix ?? '' : value.slice(0, selection.end);
   const suggestionsWidth = Math.min(inputFrameWidth, 260);
-  const caretX = (multiline ? 12 : 38) + caretPrefixWidth - inputScrollX;
+  const caretX = (multiline ? 12 : floatingLabel ? 26 : 38) + caretPrefixWidth - inputScrollX;
   const suggestionsLeft = Math.max(
     0,
     Math.min(caretX - 24, inputFrameWidth - suggestionsWidth),
@@ -176,23 +179,32 @@ export default function EntityInput({
 
   return (
     <View style={styles.container}>
-      {label ? <AppText muted style={styles.label}>{label}</AppText> : null}
-      <View
-        onLayout={event => {
-          setInputFrameHeight(event.nativeEvent.layout.height);
-          setInputFrameWidth(event.nativeEvent.layout.width);
-        }}
-        style={[
-          styles.inputFrame,
-          multiline && {
-            backgroundColor: theme.surface,
-            borderColor: theme.border,
-          },
-          multiline && styles.multilineFrame,
-        ]}
+      {!floatingLabel && label ? <AppText muted style={styles.label}>{label}</AppText> : null}
+      <FloatingFieldFrame
+        label={floatingLabel ? label : undefined}
+        floatLabel={Boolean(floatingLabel && label)}
+        focused={focused}
+        outlined={floatingLabel}
+        labelOffset={38}
       >
+        <View
+          onLayout={event => {
+            setInputFrameHeight(event.nativeEvent.layout.height);
+            setInputFrameWidth(event.nativeEvent.layout.width);
+          }}
+          style={[
+            styles.inputFrame,
+            floatingLabel && styles.floatingSearchFrame,
+            multiline && {
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+            },
+            multiline && styles.multilineFrame,
+          ]}
+        >
         <TextInput
           ref={inputRef}
+          accessibilityLabel={floatingLabel ? label : undefined}
           value={value}
           onChangeText={onChangeText}
           selection={selection}
@@ -201,8 +213,14 @@ export default function EntityInput({
             setInputScrollY(event.nativeEvent.contentOffset.y);
             setInputScrollX(event.nativeEvent.contentOffset.x);
           }}
-          onFocus={onFocus}
-          onBlur={onBlur}
+          onFocus={() => {
+            setFocused(true);
+            onFocus?.();
+          }}
+          onBlur={() => {
+            setFocused(false);
+            onBlur?.();
+          }}
           multiline={multiline}
           placeholder="#tags, @mentions and &places"
           placeholderTextColor={theme.muted}
@@ -217,6 +235,7 @@ export default function EntityInput({
               fontFamily: theme.font,
             },
             !multiline && styles.searchInput,
+            floatingLabel && styles.floatingSearchInput,
             multiline && styles.multiline,
           ]}
         />
@@ -243,7 +262,7 @@ export default function EntityInput({
           <EntityMarkerDock onSelect={insertMarker} />
         ) : null}
         {!multiline ? (
-          <View pointerEvents="none" style={styles.searchIcon}>
+          <View pointerEvents="none" style={[styles.searchIcon, floatingLabel && styles.floatingSearchIcon]}>
             <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
               <Circle cx={10.8} cy={10.8} r={6.3} stroke={theme.muted} strokeWidth={2} />
               <Path d="m15.5 15.5 5 5" stroke={theme.muted} strokeWidth={2} strokeLinecap="round" />
@@ -275,7 +294,8 @@ export default function EntityInput({
             ))}
           </View>
         )}
-      </View>
+        </View>
+      </FloatingFieldFrame>
     </View>
   );
 }
@@ -319,6 +339,7 @@ const styles = StyleSheet.create({
   container: { gap: 6 },
   label: { fontSize: 11 },
   inputFrame: { position: 'relative' },
+  floatingSearchFrame: { flex: 1, minWidth: 0 },
   multilineFrame: { borderWidth: 1, borderRadius: 6 },
   input: {
     borderWidth: 1,
@@ -331,6 +352,15 @@ const styles = StyleSheet.create({
   },
   searchInput: { paddingLeft: 38 },
   searchIcon: { position: 'absolute', left: 12, top: 14 },
+  floatingSearchIcon: { left: 0, top: 18 },
+  floatingSearchInput: {
+    minHeight: 52,
+    borderWidth: 0,
+    borderRadius: 0,
+    paddingLeft: 26,
+    paddingVertical: 0,
+    backgroundColor: 'transparent',
+  },
   multiline: {
     minHeight: 280,
     textAlignVertical: 'top',

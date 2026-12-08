@@ -1,5 +1,7 @@
-import { ReactNode, RefObject, useState } from 'react';
+import { ReactNode, RefObject, useEffect, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   KeyboardAvoidingView,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -195,6 +197,188 @@ export function TextField({
   );
 }
 
+export type FloatingTextFieldProps = Omit<TextInputProps, 'multiline'> & {
+  label?: string;
+  icon?: ReactNode;
+  error?: string;
+  multiline?: boolean;
+};
+
+export function FloatingTextField({
+  label,
+  placeholder,
+  icon,
+  error,
+  multiline = false,
+  style,
+  value,
+  defaultValue,
+  onChangeText,
+  onFocus,
+  onBlur,
+  ...props
+}: FloatingTextFieldProps) {
+  const { theme } = useTheme();
+  const [focused, setFocused] = useState(false);
+  const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue ?? '');
+  const hasValue = (value ?? uncontrolledValue).length > 0;
+  const shouldFloatLabel = Boolean(
+    label && (placeholder || focused || hasValue),
+  );
+
+  return (
+    <FloatingFieldFrame
+      label={label}
+      floatLabel={shouldFloatLabel}
+      focused={focused}
+      error={error}
+      multiline={multiline}
+      icon={icon}
+    >
+      <TextInput
+        {...props}
+        accessibilityLabel={props.accessibilityLabel ?? label ?? placeholder}
+        value={value}
+        defaultValue={defaultValue}
+        placeholder={placeholder}
+        placeholderTextColor={theme.muted}
+        selectionColor={theme.green}
+        multiline={multiline}
+        onChangeText={nextValue => {
+          if (value === undefined) setUncontrolledValue(nextValue);
+          onChangeText?.(nextValue);
+        }}
+        onFocus={event => {
+          setFocused(true);
+          onFocus?.(event);
+        }}
+        onBlur={event => {
+          setFocused(false);
+          onBlur?.(event);
+        }}
+        style={[
+          styles.floatingInput,
+          multiline && styles.floatingInputMultiline,
+          { color: theme.white, fontFamily: theme.font },
+          style,
+        ]}
+      />
+    </FloatingFieldFrame>
+  );
+}
+
+export function FloatingFieldFrame({
+  children,
+  label,
+  floatLabel = false,
+  focused = false,
+  error,
+  multiline = false,
+  icon,
+  compact = false,
+  outlined = true,
+  labelOffset,
+}: {
+  children: ReactNode;
+  label?: string;
+  floatLabel?: boolean;
+  focused?: boolean;
+  error?: string;
+  multiline?: boolean;
+  icon?: ReactNode;
+  compact?: boolean;
+  outlined?: boolean;
+  labelOffset?: number;
+}) {
+  const { theme } = useTheme();
+  const hasError = Boolean(error);
+  const labelProgress = useRef(new Animated.Value(floatLabel ? 1 : 0)).current;
+  const borderColor = hasError
+    ? theme.danger
+    : focused
+      ? theme.green
+      : theme.border;
+  const labelColor = hasError
+    ? theme.danger
+    : focused
+      ? theme.green
+      : theme.muted;
+
+  useEffect(() => {
+    const animation = Animated.timing(labelProgress, {
+      toValue: floatLabel ? 1 : 0,
+      duration: 180,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [floatLabel, labelProgress]);
+
+  return (
+    <View style={styles.floatingField}>
+      <View
+        style={[
+          styles.floatingOutline,
+          !outlined && styles.floatingOutlinePlain,
+          compact && styles.compactFloatingOutline,
+          multiline && styles.floatingOutlineMultiline,
+          outlined && { backgroundColor: theme.surface, borderColor },
+          outlined && focused && !hasError && styles.floatingOutlineFocused,
+        ]}
+      >
+        {icon ? (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.floatingIcon,
+              multiline && styles.floatingIconMultiline,
+            ]}
+          >
+            {icon}
+          </View>
+        ) : null}
+        {children}
+      </View>
+      {label ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.floatingLabel,
+            {
+              left: icon ? 39 : (labelOffset ?? 12),
+              backgroundColor: theme.surface,
+            },
+            {
+              opacity: labelProgress.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0.94, 1],
+              }),
+              transform: [
+                {
+                  translateY: labelProgress.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [17, -9],
+                  }),
+                },
+              ],
+            },
+          ]}
+        >
+          <AppText bold={focused || hasError} style={{ color: labelColor }}>
+            {label}
+          </AppText>
+        </Animated.View>
+      ) : null}
+      {error ? (
+        <AppText style={[styles.floatingError, { color: theme.danger }]}>
+          {error}
+        </AppText>
+      ) : null}
+    </View>
+  );
+}
+
 export function DateField({
   label,
   value,
@@ -210,7 +394,6 @@ export function DateField({
   compact?: boolean;
   weekStartsOn?: number;
 }) {
-  const { theme } = useTheme();
   const [open, setOpen] = useState(false);
   const display = mode === 'time'
     ? value.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -224,19 +407,19 @@ export function DateField({
 
   return (
     <View style={[styles.field, compact && styles.compactExpenseDateField]}>
-      <AppText muted style={styles.fieldLabel}>{label}</AppText>
-      <Pressable
-        style={[
-          styles.input,
-          inputThemeStyle(theme),
-          compact && styles.compactExpenseDateInput,
-        ]}
-        onPress={() => setOpen(true)}
-      >
-        <AppText numberOfLines={compact ? 1 : undefined} style={compact && styles.compactExpenseDateText}>
-          {display}
-        </AppText>
-      </Pressable>
+      <FloatingFieldFrame label={label} floatLabel focused={open} compact={compact}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${label}: ${display}`}
+          accessibilityState={{ expanded: open }}
+          style={styles.datePickerButton}
+          onPress={() => setOpen(true)}
+        >
+          <AppText numberOfLines={compact ? 1 : undefined} style={compact && styles.compactExpenseDateText}>
+            {display}
+          </AppText>
+        </Pressable>
+      </FloatingFieldFrame>
       {open && (
         <DateTimePicker
           value={value}
@@ -261,7 +444,6 @@ export function OptionalDateField({
   onChange: (date: Date | null) => void;
   weekStartsOn?: number;
 }) {
-  const { theme } = useTheme();
   const [open, setOpen] = useState(false);
   const selected = value ?? new Date();
   const onPickerChange = (event: DateTimePickerEvent, date?: Date) => {
@@ -271,15 +453,22 @@ export function OptionalDateField({
 
   return (
     <View style={styles.field}>
-      <AppText muted style={styles.fieldLabel}>{label}</AppText>
       <View style={styles.optionalDateRow}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setOpen(true)}
-          style={[styles.input, inputThemeStyle(theme), styles.optionalDateInput]}
-        >
-          <AppText>{value ? value.toLocaleDateString() : 'Not specified'}</AppText>
-        </Pressable>
+        <View style={styles.optionalDatePicker}>
+          <FloatingFieldFrame label={label} floatLabel focused={open} compact>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${label}: ${value ? value.toLocaleDateString() : 'Not specified'}`}
+              accessibilityState={{ expanded: open }}
+              onPress={() => setOpen(true)}
+              style={styles.datePickerButton}
+            >
+              <AppText muted={!value}>
+                {value ? value.toLocaleDateString() : 'Not specified'}
+              </AppText>
+            </Pressable>
+          </FloatingFieldFrame>
+        </View>
         {value ? (
           <Pressable
             accessibilityRole="button"
@@ -485,7 +674,14 @@ const styles = StyleSheet.create({
   field: { gap: 6, flex: 1 },
   dateFilterRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   optionalDateRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  optionalDateInput: { flex: 1 },
+  optionalDatePicker: { flex: 1, minWidth: 0 },
+  datePickerButton: {
+    flex: 1,
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   clearDate: { paddingHorizontal: 4, paddingVertical: 8 },
   clearDateCompact: { paddingHorizontal: 4, paddingVertical: 4 },
   compactDateField: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
@@ -520,12 +716,57 @@ const styles = StyleSheet.create({
   smallCompactDateLabel: { fontSize: 7, lineHeight: 9 },
   smallCompactDateText: { fontSize: 9, lineHeight: 12 },
   fieldLabel: { fontSize: 11 },
-  compactExpenseDateField: { gap: 6 },
-  compactExpenseDateInput: {
-    minHeight: 46,
-    paddingHorizontal: 6,
-    paddingVertical: 10,
+  floatingField: { gap: 5, overflow: 'visible' },
+  floatingOutline: {
+    minHeight: 54,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
+  floatingOutlinePlain: {
+    minHeight: 0,
+    borderWidth: 0,
+    borderRadius: 0,
+    paddingHorizontal: 0,
+    backgroundColor: 'transparent',
+    flexDirection: 'column',
+    alignItems: 'stretch',
+  },
+  compactFloatingOutline: { minHeight: 50 },
+  floatingOutlineFocused: { borderWidth: 2 },
+  floatingOutlineMultiline: { minHeight: 112, alignItems: 'stretch' },
+  floatingIcon: {
+    width: 20,
+    minHeight: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
+  },
+  floatingIconMultiline: { minHeight: 0, justifyContent: 'flex-start', paddingTop: 13 },
+  floatingInput: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 52,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  floatingInputMultiline: {
+    minHeight: 108,
+    paddingVertical: 13,
+    textAlignVertical: 'top',
+  },
+  floatingLabel: {
+    position: 'absolute',
+    top: 0,
+    zIndex: 1,
+    paddingHorizontal: 4,
+  },
+  floatingError: { fontSize: 11, lineHeight: 16, paddingHorizontal: 12 },
+  compactExpenseDateField: { gap: 6 },
   compactExpenseDateText: { fontSize: 10 },
   input: {
     minHeight: 46,

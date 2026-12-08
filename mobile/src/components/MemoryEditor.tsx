@@ -13,7 +13,7 @@ import { Memory, MemoryType } from '../domain';
 import { deleteMemory, saveMemory } from '../database';
 import { useTheme } from '../theme';
 import EntityInput from './EntityInput';
-import { AppText, Button, DateField, Page, TextField } from './ui';
+import { AppText, Button, DateField, FloatingTextField, Page } from './ui';
 import TabBar from './TabBar';
 
 function formatAmountInput(value: string) {
@@ -170,7 +170,7 @@ export default function MemoryEditor({
           <>
             <View style={styles.expenseFields}>
               <View style={styles.amountField}>
-                <TextField
+                <FloatingTextField
                   label="AMOUNT"
                   value={formatAmountInput(amount)}
                   onChangeText={value => setAmount(value.replace(/[^\d.]/g, ''))}

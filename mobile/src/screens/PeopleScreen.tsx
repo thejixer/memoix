@@ -11,7 +11,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { useFocusEffect } from 'expo-router';
 import { PersonListItem, TagListItem, getAvatarUri, getPeopleListPage, getTagsListPage } from '../database';
 import { Person, Tag } from '../domain';
-import { AppText, Button, Card, Page, TextField } from '../components/ui';
+import { AppText, Button, Card, FloatingTextField, Page } from '../components/ui';
 import { useTheme } from '../theme';
 import TabBar from '../components/TabBar';
 
@@ -139,14 +139,12 @@ export default function PeopleScreen({
 				<>
 					<View style={styles.sectionHeader}>
 						<View style={styles.searchField}>
-							<TextField
-								label=""
+							<FloatingTextField
+								label="Find a person"
 								value={personQuery}
-								placeholder="FIND A PERSON"
 								onChangeText={setPersonQuery}
-								style={styles.searchInput}
+								icon={<SearchIcon />}
 							/>
-							<SearchIcon />
 						</View>
 						<Button
 							title="+ ADD"
@@ -213,14 +211,12 @@ export default function PeopleScreen({
 				<>
 					<View style={styles.sectionHeader}>
 						<View style={styles.searchField}>
-							<TextField
-								label=""
+							<FloatingTextField
+								label="Find a tag"
 								value={tagQuery}
-								placeholder="FIND A TAG"
 								onChangeText={setTagQuery}
-								style={styles.searchInput}
+								icon={<SearchIcon />}
 							/>
-							<SearchIcon />
 						</View>
 						<Button
 							title="+ ADD"
@@ -263,12 +259,10 @@ export default function PeopleScreen({
 function SearchIcon() {
 	const { theme } = useTheme();
 	return (
-		<View pointerEvents="none" style={styles.searchIcon}>
-			<Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-				<Circle cx={10.8} cy={10.8} r={6.3} stroke={theme.muted} strokeWidth={2} />
-				<Path d="m15.5 15.5 5 5" stroke={theme.muted} strokeWidth={2} strokeLinecap="round" />
-			</Svg>
-		</View>
+		<Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+			<Circle cx={10.8} cy={10.8} r={6.3} stroke={theme.muted} strokeWidth={2} />
+			<Path d="m15.5 15.5 5 5" stroke={theme.muted} strokeWidth={2} strokeLinecap="round" />
+		</Svg>
 	);
 }
 
@@ -276,10 +270,8 @@ const styles = StyleSheet.create({
 	header: { flexDirection: 'row', alignItems: 'center' },
 	title: { fontSize: 19, letterSpacing: 1.5 },
 	sectionHeader: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-	searchField: { flex: 1, position: 'relative' },
-	searchInput: { paddingLeft: 38 },
-	searchIcon: { position: 'absolute', left: 12, top: 14 },
-	addButton: { minHeight: 46, paddingHorizontal: 10 },
+	searchField: { flex: 1 },
+	addButton: { minHeight: 54, paddingHorizontal: 10 },
 	personCard: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 	personInfo: { flex: 1, gap: 2 },
 	listAvatar: { height: 48, width: 48, borderRadius: 24 },

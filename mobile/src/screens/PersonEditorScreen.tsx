@@ -15,7 +15,7 @@ import { localDateKey, Memory, Person } from '../domain';
 import { useTheme } from '../theme';
 import MemoryCard from '../components/MemoryCard';
 import TopEntities from '../components/TopEntities';
-import { AppText, Button, Card, OptionalDateField, Page, TextField } from '../components/ui';
+import { AppText, Button, Card, FloatingTextField, OptionalDateField, Page } from '../components/ui';
 
 const MEMORY_BATCH_SIZE = 40;
 const SCROLL_LOAD_THRESHOLD = 240;
@@ -272,16 +272,16 @@ export default function PersonEditorScreen({
         </View>
       ) : (
         <View style={styles.form}>
-          <TextField
-            label="HANDLE · USED IN @MENTIONS"
+          <FloatingTextField
+            label="Handle"
             value={mentionKey}
             onChangeText={setMentionKey}
             placeholder="e.g. ali"
             autoCapitalize="none"
             autoCorrect={false}
           />
-          <TextField
-            label="FULL NAME · OPTIONAL"
+          <FloatingTextField
+            label="Full name"
             value={fullName}
             onChangeText={setFullName}
             placeholder="Display name"
@@ -292,14 +292,14 @@ export default function PersonEditorScreen({
             value={birthdate ? new Date(`${birthdate}T12:00:00`) : null}
             onChange={date => setBirthdate(date ? localDateKey(date) : '')}
           />
-          <TextField
+          <FloatingTextField
             label="PHONE NUMBER"
             value={phoneNumber}
             onChangeText={setPhoneNumber}
             keyboardType="phone-pad"
             placeholder="Optional"
           />
-          <TextField
+          <FloatingTextField
             label="DESCRIPTION"
             value={description}
             onChangeText={setDescription}
