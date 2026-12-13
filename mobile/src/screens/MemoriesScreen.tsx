@@ -19,6 +19,7 @@ import {
 import ActivityHeatmap from '../components/ActivityHeatmap';
 import EntityInput from '../components/EntityInput';
 import MemoryCard from '../components/MemoryCard';
+import MemorySortToggle from '../components/MemorySortToggle';
 import TopEntities from '../components/TopEntities';
 import TabBar from '../components/TabBar';
 import { AppText, Button, Card, DateFilterField, KPICard, Page } from '../components/ui';
@@ -63,6 +64,7 @@ export default function MemoriesScreen({
 	const [query, setQuery] = useState('');
 	const [since, setSince] = useState('');
 	const [until, setUntil] = useState('');
+	const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
 	const [heatmapYear, setHeatmapYear] = useState(() =>
 		new Date().getFullYear(),
 	);
@@ -81,6 +83,12 @@ export default function MemoriesScreen({
 	const [loadingMore, setLoadingMore] = useState(false);
 	const loadMoreLock = useRef(false);
 	const requestGeneration = useRef(0);
+	const toggleSortOrder = () => {
+		requestGeneration.current += 1;
+		loadMoreLock.current = false;
+		setLoadingMore(false);
+		setSortOrder(order => order === 'newest' ? 'oldest' : 'newest');
+	};
 
 	useFocusEffect(
 		useCallback(() => {
@@ -93,7 +101,7 @@ export default function MemoriesScreen({
 			setTotalMemories(0);
 			const timer = setTimeout(() => {
 				Promise.all([
-					getMemoryPage(query, since, until, MEMORY_BATCH_SIZE, 0),
+					getMemoryPage(query, since, until, MEMORY_BATCH_SIZE, 0, sortOrder),
 					getMemoryTopEntities(query, since, until),
 				])
 					.then(([page, topEntities]) => {
@@ -120,7 +128,7 @@ export default function MemoriesScreen({
 				clearTimeout(timer);
 				loadMoreLock.current = false;
 			};
-		}, [query, since, until]),
+		}, [query, since, sortOrder, until]),
 	);
 
 	useFocusEffect(
@@ -191,7 +199,7 @@ export default function MemoriesScreen({
 			loadMoreLock.current = true;
 			setLoadingMore(true);
 			const generation = requestGeneration.current;
-			getMemoryPage(query, since, until, MEMORY_BATCH_SIZE, memories.length)
+			getMemoryPage(query, since, until, MEMORY_BATCH_SIZE, memories.length, sortOrder)
 				.then(page => {
 					if (requestGeneration.current !== generation) return;
 					setMemories(current => [...current, ...page.items]);
@@ -244,6 +252,10 @@ export default function MemoriesScreen({
 								small
 								clearInside
 								showYear
+							/>
+							<MemorySortToggle
+								order={sortOrder}
+								onToggle={toggleSortOrder}
 							/>
 						</View>
 					</View>
@@ -414,7 +426,7 @@ const styles = StyleSheet.create({
 		alignItems: 'center',
 		justifyContent: 'flex-end',
 	},
-	dateFilters: { width: '85%', flexDirection: 'row', alignItems: 'center', gap: 6 },
+	dateFilters: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
 	birthdayCard: {
 		flexDirection: 'row',
 		alignItems: 'center',

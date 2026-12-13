@@ -56,6 +56,7 @@ async function removeAvatar(path: string | null): Promise<void> {
 }
 
 export type MemoryPage = { items: Memory[]; total: number };
+export type MemorySortOrder = 'newest' | 'oldest';
 export type PersonListItem = { person: Person; count: number };
 export type TagListItem = { tag: Tag; count: number };
 export type PageResult<T> = { items: T[]; total: number };
@@ -471,9 +472,11 @@ export async function getMemoryPage(
   until: string,
   limit: number,
   offset: number,
+  sortOrder: MemorySortOrder = 'newest',
 ): Promise<MemoryPage> {
   const db = await getDatabase();
   const filter = buildMemoryFilter(query, since, until);
+  const sortDirection = sortOrder === 'oldest' ? 'ASC' : 'DESC';
   const [count, rows] = await Promise.all([
     db.getFirstAsync<{ total: number }>(
       `SELECT COUNT(*) AS total FROM memories m WHERE ${filter.where}`,
@@ -488,7 +491,7 @@ export async function getMemoryPage(
     }>(
       `SELECT m.id, m.content, m.type, m.amount, m.occurred_at
        FROM memories m WHERE ${filter.where}
-       ORDER BY m.occurred_at DESC, m.id DESC LIMIT ? OFFSET ?`,
+       ORDER BY m.occurred_at ${sortDirection}, m.id ${sortDirection} LIMIT ? OFFSET ?`,
       ...filter.parameters,
       Math.max(1, Math.floor(limit)),
       Math.max(0, Math.floor(offset)),
@@ -728,10 +731,12 @@ export async function getEntityMemoryPage(
   entityId: number,
   limit: number,
   offset: number,
+  sortOrder: MemorySortOrder = 'newest',
 ): Promise<MemoryPage> {
   const db = await getDatabase();
   const table = kind === 'person' ? 'memory_people' : 'memory_tags';
   const relationId = kind === 'person' ? 'person_id' : 'tag_id';
+  const sortDirection = sortOrder === 'oldest' ? 'ASC' : 'DESC';
   const [count, rows] = await Promise.all([
     db.getFirstAsync<{ total: number }>(
       `SELECT COUNT(*) AS total FROM ${table} WHERE ${relationId} = ?`,
@@ -747,7 +752,7 @@ export async function getEntityMemoryPage(
       `SELECT m.id, m.content, m.type, m.amount, m.occurred_at
        FROM memories m JOIN ${table} relation ON relation.memory_id = m.id
        WHERE relation.${relationId} = ?
-       ORDER BY m.occurred_at DESC, m.id DESC LIMIT ? OFFSET ?`,
+       ORDER BY m.occurred_at ${sortDirection}, m.id ${sortDirection} LIMIT ? OFFSET ?`,
       entityId,
       Math.max(1, Math.floor(limit)),
       Math.max(0, Math.floor(offset)),

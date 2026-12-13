@@ -11,6 +11,7 @@ import {
 import { Memory, Tag } from '../domain';
 import { useTheme } from '../theme';
 import MemoryCard from '../components/MemoryCard';
+import MemorySortToggle from '../components/MemorySortToggle';
 import TopEntities from '../components/TopEntities';
 import { AppText, Button, Card, FloatingTextField, Page } from '../components/ui';
 
@@ -29,12 +30,19 @@ export default function TagEditorScreen({
   const [tab, setTab] = useState<'memories' | 'edit'>(tag ? 'memories' : 'edit');
   const [name, setName] = useState(tag?.name ?? '');
   const [linkedMemories, setLinkedMemories] = useState<Memory[]>([]);
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [overview, setOverview] = useState<EntityMemoryOverview>(emptyOverview);
   const [loadingMemories, setLoadingMemories] = useState(Boolean(tag));
   const [loadingMore, setLoadingMore] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const loadMoreLock = useRef(false);
   const requestGeneration = useRef(0);
+  const toggleSortOrder = () => {
+    requestGeneration.current += 1;
+    loadMoreLock.current = false;
+    setLoadingMore(false);
+    setSortOrder(order => order === 'newest' ? 'oldest' : 'newest');
+  };
   const topTags = overview.topTags;
   const topMentions = overview.topPeople;
 
@@ -49,7 +57,7 @@ export default function TagEditorScreen({
       setOverview(emptyOverview);
       setFailure(null);
       Promise.all([
-        getEntityMemoryPage('tag', tag.id, MEMORY_BATCH_SIZE, 0),
+        getEntityMemoryPage('tag', tag.id, MEMORY_BATCH_SIZE, 0, sortOrder),
         getEntityMemoryOverview('tag', tag.id),
       ])
         .then(([page, entityOverview]) => {
@@ -72,7 +80,7 @@ export default function TagEditorScreen({
         }
         loadMoreLock.current = false;
       };
-    }, [tag]),
+    }, [sortOrder, tag]),
   );
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -92,7 +100,7 @@ export default function TagEditorScreen({
       loadMoreLock.current = true;
       setLoadingMore(true);
       const generation = requestGeneration.current;
-      getEntityMemoryPage('tag', tag.id, MEMORY_BATCH_SIZE, linkedMemories.length)
+      getEntityMemoryPage('tag', tag.id, MEMORY_BATCH_SIZE, linkedMemories.length, sortOrder)
         .then(page => {
           if (requestGeneration.current === generation) {
             setLinkedMemories(current => [...current, ...page.items]);
@@ -176,7 +184,13 @@ export default function TagEditorScreen({
       ) : null}
       {tab === 'memories' && tag ? (
         <View style={styles.linkedMemories}>
-          <AppText bold accent>LINKED MEMORIES · {overview.total}</AppText>
+          <View style={styles.memorySectionHeader}>
+            <AppText bold accent>LINKED MEMORIES · {overview.total}</AppText>
+            <MemorySortToggle
+              order={sortOrder}
+              onToggle={toggleSortOrder}
+            />
+          </View>
           {failure ? <Card><AppText>{failure}</AppText></Card> : null}
           {loadingMemories && !linkedMemories.length ? (
             <AppText muted>Loading memories…</AppText>
@@ -229,4 +243,5 @@ const styles = StyleSheet.create({
   form: { gap: 14 },
   hint: { fontSize: 10 },
   linkedMemories: { gap: 10 },
+  memorySectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

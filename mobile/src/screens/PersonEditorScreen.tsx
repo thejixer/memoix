@@ -14,6 +14,7 @@ import {
 import { localDateKey, Memory, Person } from '../domain';
 import { useTheme } from '../theme';
 import MemoryCard from '../components/MemoryCard';
+import MemorySortToggle from '../components/MemorySortToggle';
 import TopEntities from '../components/TopEntities';
 import { AppText, Button, Card, FloatingTextField, OptionalDateField, Page } from '../components/ui';
 
@@ -43,12 +44,19 @@ export default function PersonEditorScreen({
     person?.avatarPath ? getAvatarUri(person.avatarPath) : null,
   );
   const [linkedMemories, setLinkedMemories] = useState<Memory[]>([]);
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [overview, setOverview] = useState<EntityMemoryOverview>(emptyOverview);
   const [loadingMemories, setLoadingMemories] = useState(Boolean(person));
   const [loadingMore, setLoadingMore] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const loadMoreLock = useRef(false);
   const requestGeneration = useRef(0);
+  const toggleSortOrder = () => {
+    requestGeneration.current += 1;
+    loadMoreLock.current = false;
+    setLoadingMore(false);
+    setSortOrder(order => order === 'newest' ? 'oldest' : 'newest');
+  };
   const topTags = overview.topTags;
   const topMentions = overview.topPeople;
 
@@ -63,7 +71,7 @@ export default function PersonEditorScreen({
       setOverview(emptyOverview);
       setFailure(null);
       Promise.all([
-        getEntityMemoryPage('person', person.id, MEMORY_BATCH_SIZE, 0),
+        getEntityMemoryPage('person', person.id, MEMORY_BATCH_SIZE, 0, sortOrder),
         getEntityMemoryOverview('person', person.id),
       ])
         .then(([page, entityOverview]) => {
@@ -86,7 +94,7 @@ export default function PersonEditorScreen({
         }
         loadMoreLock.current = false;
       };
-    }, [person]),
+    }, [person, sortOrder]),
   );
 
   const onScroll = (event: {
@@ -112,7 +120,7 @@ export default function PersonEditorScreen({
       loadMoreLock.current = true;
       setLoadingMore(true);
       const generation = requestGeneration.current;
-      getEntityMemoryPage('person', person.id, MEMORY_BATCH_SIZE, linkedMemories.length)
+      getEntityMemoryPage('person', person.id, MEMORY_BATCH_SIZE, linkedMemories.length, sortOrder)
         .then(page => {
           if (requestGeneration.current === generation) {
             setLinkedMemories(current => [...current, ...page.items]);
@@ -259,7 +267,13 @@ export default function PersonEditorScreen({
       </View>
       {tab === 'memories' ? (
         <View style={styles.memories}>
-          <AppText bold accent>LINKED MEMORIES · {overview.total}</AppText>
+          <View style={styles.memorySectionHeader}>
+            <AppText bold accent>LINKED MEMORIES · {overview.total}</AppText>
+            <MemorySortToggle
+              order={sortOrder}
+              onToggle={toggleSortOrder}
+            />
+          </View>
           {failure ? <Card><AppText>{failure}</AppText></Card> : null}
           {loadingMemories && !linkedMemories.length ? (
             <AppText muted>Loading memories…</AppText>
@@ -337,6 +351,7 @@ const styles = StyleSheet.create({
   tab: { flex: 1, alignItems: 'center', paddingVertical: 10, borderBottomWidth: 2, borderBottomColor: 'transparent' },
   form: { gap: 14 },
   memories: { gap: 10 },
+  memorySectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   hint: { fontSize: 10 },
 });
 
