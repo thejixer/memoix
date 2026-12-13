@@ -31,7 +31,7 @@ export default function SettingsScreen() {
 	const [expandedSection, setExpandedSection] = useState<
 		'security' | 'preferences' | 'backup' | 'about' | null
 	>('preferences');
-	const { theme, themeName, setTheme, weekStartsOn, setWeekStartsOn } = useTheme();
+	const { theme, themeName, setTheme, weekStartsOn, setWeekStartsOn, highlightsEnabled, setHighlightsEnabled } = useTheme();
 	const {
 		enabled: appLockEnabled,
 		deviceAuthenticationAvailable,
@@ -222,6 +222,17 @@ export default function SettingsScreen() {
 								</View>
 							</Pressable>
 						</Modal>
+		<View style={[styles.preferenceDivider, { backgroundColor: theme.border }]} />
+		<View style={styles.preferenceRow}>
+			<AppText bold style={styles.preferenceLabel}>TEXT HIGHLIGHTS</AppText>
+			<Switch
+				accessibilityLabel="Enable text highlights"
+				value={highlightsEnabled}
+				onValueChange={value => void setHighlightsEnabled(value)}
+				trackColor={{ false: theme.border, true: theme.green }}
+				thumbColor={theme.surface}
+			/>
+		</View>
 		<View style={[styles.preferenceDivider, { backgroundColor: theme.border }]} />
 		<View style={styles.preferenceGroup}>
 			<AppText bold muted style={styles.groupLabel}>HIGHLIGHT COLORS</AppText>

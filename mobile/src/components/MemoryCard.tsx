@@ -16,7 +16,7 @@ function dateLabel(value: string) {
 }
 
 export default function MemoryCard({ memory }: { memory: Memory }) {
-  const { theme } = useTheme();
+  const { theme, highlightsEnabled } = useTheme();
   const hasEntities =
     memory.tags.length > 0 || memory.people.length > 0 || memory.places.length > 0;
 
@@ -50,12 +50,12 @@ export default function MemoryCard({ memory }: { memory: Memory }) {
               {memory.amount?.toLocaleString() ?? ''}
             </AppText>
             {' - '}
-            <HighlightedText text={memory.content} highlights={memory.highlights} />
+            <HighlightedText text={memory.content} highlights={highlightsEnabled ? memory.highlights : []} />
           </AppText>
         </>
       ) : (
         <AppText>
-          <HighlightedText text={memory.content} highlights={memory.highlights} />
+          <HighlightedText text={memory.content} highlights={highlightsEnabled ? memory.highlights : []} />
         </AppText>
       )}
 

@@ -19,7 +19,7 @@ export function normalizeHighlights(
       end: Math.max(0, Math.min(textLength, Math.floor(highlight.end))),
       color: highlight.color.toUpperCase(),
     }))
-    .filter(highlight => highlight.end > highlight.start && /^#[\da-f]{6}$/.test(highlight.color))
+    .filter(highlight => highlight.end > highlight.start && /^#[\da-f]{6}$/i.test(highlight.color))
     .sort((a, b) => a.start - b.start || a.end - b.end);
 
   const normalized: TextHighlight[] = [];
@@ -115,8 +115,8 @@ export function updateHighlightsForTextChange(
 
   if (removedLength === 0) {
     return normalizeHighlights(current.map(highlight => {
-      if (prefix < highlight.start) return { ...highlight, start: highlight.start + insertedLength, end: highlight.end + insertedLength };
-      if (prefix <= highlight.end) return { ...highlight, end: highlight.end + insertedLength };
+      if (prefix <= highlight.start) return { ...highlight, start: highlight.start + insertedLength, end: highlight.end + insertedLength };
+      if (prefix < highlight.end) return { ...highlight, end: highlight.end + insertedLength };
       return highlight;
     }), nextText.length);
   }

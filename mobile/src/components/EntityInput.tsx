@@ -92,7 +92,7 @@ export default function EntityInput({
   onHighlightsChange,
   highlightPalette = [],
 }: Props) {
-  const { theme } = useTheme();
+  const { theme, highlightsEnabled } = useTheme();
   const inputRef = useRef<TextInputInstance>(null);
   const [focused, setFocused] = useState(false);
   const [selection, setSelection] = useState({ start: value.length, end: value.length });
@@ -142,7 +142,7 @@ export default function EntityInput({
   const selectionPrefix = selectionAnchor?.prefix ?? '';
   const androidSelectionKey = `${selectionStart}:${selectionEnd}`;
   const showAndroidHighlightMenu = Platform.OS === 'android' && hasTextSelection &&
-    Boolean(onHighlightsChange) && dismissedAndroidSelection !== androidSelectionKey;
+    highlightsEnabled && Boolean(onHighlightsChange) && dismissedAndroidSelection !== androidSelectionKey;
   const highlightMenuWidth = Math.max(0, Math.min(inputFrameWidth - 8, 280));
   const highlightMenuLeft = Math.max(
     4,
@@ -290,7 +290,7 @@ export default function EntityInput({
             multiline && styles.multilineFrame,
           ]}
         >
-        {Platform.OS !== 'android' && multiline && highlights.length > 0 ? (
+        {Platform.OS !== 'android' && multiline && highlightsEnabled && highlights.length > 0 ? (
           <HighlightedText
             accessible={false}
             pointerEvents="none"
@@ -339,7 +339,7 @@ export default function EntityInput({
           style={[
             styles.input,
             {
-              color: multiline && highlights.length > 0 && Platform.OS !== 'android'
+              color: multiline && highlightsEnabled && highlights.length > 0 && Platform.OS !== 'android'
                 ? 'transparent'
                 : theme.white,
               backgroundColor: multiline ? 'transparent' : theme.surface,
@@ -351,7 +351,7 @@ export default function EntityInput({
             multiline && styles.multiline,
           ]}
         />
-        {Platform.OS === 'android' && multiline && highlights.length > 0 ? (
+        {Platform.OS === 'android' && multiline && highlightsEnabled && highlights.length > 0 ? (
           <HighlightedText
             accessible={false}
             pointerEvents="none"
@@ -360,7 +360,7 @@ export default function EntityInput({
             highlights={highlights}
             style={[
               styles.highlightMirror,
-              { fontFamily: theme.font, color: 'transparent' },
+              { fontFamily: theme.font, color: '#00000001' },
               { transform: [{ translateX: -inputScrollX }, { translateY: -inputScrollY }] },
             ]}
           />
@@ -509,7 +509,7 @@ export default function EntityInput({
         ) : null}
         </View>
       </FloatingFieldFrame>
-      {Platform.OS !== 'android' && (hasTextSelection || (showHighlightPalette && pendingHighlightSelection)) && onHighlightsChange ? (
+      {Platform.OS !== 'android' && (hasTextSelection || (showHighlightPalette && pendingHighlightSelection)) && highlightsEnabled && onHighlightsChange ? (
         <View style={[styles.highlightActions, { borderColor: theme.border, backgroundColor: theme.surface }]}>
           {!showHighlightPalette ? (
             <Pressable

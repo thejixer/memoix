@@ -1,5 +1,18 @@
 # Memoix Changelog
 
+## [1.0.5] - 2026/12/13
+
+### ADD
+
+- Add a Text highlights switch under Settings > Preferences that hides the highlight menu and all highlight colors while keeping saved highlights.
+- Add hair-space padding around highlighted text on memory cards.
+
+### FIX
+
+- Accept uppercase highlight colors so highlights are saved and shown, and custom highlight palettes can be saved.
+- Stop highlights from spreading to text typed directly before or after them.
+- Keep non-highlighted text in the editor in the theme color on Android by avoiding a transparent overlay color that Android treats as unset.
+
 ## [1.0.4] - 2026/12/13
 
 ### FIX

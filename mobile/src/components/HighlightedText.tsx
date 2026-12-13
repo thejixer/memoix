@@ -25,7 +25,7 @@ export default function HighlightedText({
             color: backgroundOnly ? 'transparent' : getHighlightTextColor(segment.color),
           } : undefined}
         >
-          {segment.text}
+          {segment.color && !backgroundOnly ? `\u200A${segment.text}\u200A` : segment.text}
         </Text>
       ))}
     </Text>

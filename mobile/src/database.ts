@@ -237,7 +237,7 @@ export async function getHighlightPalette(): Promise<string[]> {
 
 export async function setHighlightPalette(colors: string[]): Promise<void> {
   const normalized = [...new Set(colors.map(color => color.toUpperCase()))];
-  if (!normalized.length || normalized.some(color => !/^#[\da-f]{6}$/.test(color))) {
+  if (!normalized.length || normalized.some(color => !/^#[\da-f]{6}$/i.test(color))) {
     throw new Error('Keep at least one valid highlight color.');
   }
   await setAppSetting('highlight_palette', JSON.stringify(normalized));
