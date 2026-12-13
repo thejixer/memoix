@@ -1,6 +1,7 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -13,7 +14,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { EntitySuggestion, getEntitySuggestions } from '../database';
 import { TextHighlight } from '../domain';
 import { useTheme } from '../theme';
-import { applyHighlight, removeHighlight, updateHighlightsForTextChange } from '../textHighlights';
+import { applyHighlight, normalizeHighlights, removeHighlight, updateHighlightsForTextChange } from '../textHighlights';
 import HighlightedText from './HighlightedText';
 import { AppText, FloatingFieldFrame } from './ui';
 
@@ -97,6 +98,9 @@ export default function EntityInput({
   const [selection, setSelection] = useState({ start: value.length, end: value.length });
   const [pendingHighlightSelection, setPendingHighlightSelection] = useState<{ start: number; end: number } | null>(null);
   const [showHighlightPalette, setShowHighlightPalette] = useState(false);
+  const [dismissedAndroidSelection, setDismissedAndroidSelection] = useState<string | null>(null);
+  const [selectionPrefixWidth, setSelectionPrefixWidth] = useState(0);
+  const lastUsedHighlightColor = useRef(highlightPalette[0]);
   const previousValue = useRef(value);
   const [loadedSuggestions, setLoadedSuggestions] = useState<{
     key: string;
@@ -133,12 +137,33 @@ export default function EntityInput({
   const selectionStart = Math.min(selection.start, selection.end);
   const selectionEnd = Math.max(selection.start, selection.end);
   const hasTextSelection = multiline && selectionEnd > selectionStart;
+  const selectionAnchor = multiline ? findCaretLine(textLines, value, selectionStart) : null;
+  const selectionAnchorY = selectionAnchor ? 10 + selectionAnchor.line.y - inputScrollY : 0;
+  const selectionPrefix = selectionAnchor?.prefix ?? '';
+  const androidSelectionKey = `${selectionStart}:${selectionEnd}`;
+  const showAndroidHighlightMenu = Platform.OS === 'android' && hasTextSelection &&
+    Boolean(onHighlightsChange) && dismissedAndroidSelection !== androidSelectionKey;
+  const highlightMenuWidth = Math.max(0, Math.min(inputFrameWidth - 8, 280));
+  const highlightMenuLeft = Math.max(
+    4,
+    Math.min(12 + selectionPrefixWidth - inputScrollX - 100, inputFrameWidth - highlightMenuWidth - 4),
+  );
+  const highlightMenuTop = Math.max(
+    4,
+    Math.min(selectionAnchorY > 82 ? selectionAnchorY - 78 : selectionAnchorY + 22, inputFrameHeight - 78),
+  );
   const activeHighlightSelection = showHighlightPalette && pendingHighlightSelection
     ? pendingHighlightSelection
     : { start: selectionStart, end: selectionEnd };
   const selectionHasHighlight = highlights.some(highlight =>
     highlight.start < activeHighlightSelection.end && highlight.end > activeHighlightSelection.start,
   );
+
+  useEffect(() => {
+    if (highlightPalette.length > 0 && !highlightPalette.includes(lastUsedHighlightColor.current ?? '')) {
+      lastUsedHighlightColor.current = highlightPalette[0];
+    }
+  }, [highlightPalette]);
 
   useEffect(() => {
     previousValue.current = value;
@@ -265,7 +290,7 @@ export default function EntityInput({
             multiline && styles.multilineFrame,
           ]}
         >
-        {multiline && highlights.length > 0 ? (
+        {Platform.OS !== 'android' && multiline && highlights.length > 0 ? (
           <HighlightedText
             accessible={false}
             pointerEvents="none"
@@ -285,7 +310,13 @@ export default function EntityInput({
           onChangeText={changeText}
           selection={selection}
           onSelectionChange={event => {
-            setSelection(event.nativeEvent.selection);
+            const nextSelection = event.nativeEvent.selection;
+            const nextStart = Math.min(nextSelection.start, nextSelection.end);
+            const nextEnd = Math.max(nextSelection.start, nextSelection.end);
+            if (`${nextStart}:${nextEnd}` !== androidSelectionKey) {
+              setDismissedAndroidSelection(null);
+            }
+            setSelection(nextSelection);
             setShowHighlightPalette(false);
           }}
           onScroll={event => {
@@ -301,6 +332,7 @@ export default function EntityInput({
             onBlur?.();
           }}
           multiline={multiline}
+          contextMenuHidden={Platform.OS === 'android' && multiline}
           placeholder="#tags, @mentions and &places"
           placeholderTextColor={theme.muted}
           selectionColor={theme.green}
@@ -308,7 +340,9 @@ export default function EntityInput({
           style={[
             styles.input,
             {
-              color: multiline && highlights.length > 0 ? 'transparent' : theme.white,
+              color: multiline && highlights.length > 0 && Platform.OS !== 'android'
+                ? 'transparent'
+                : theme.white,
               backgroundColor: multiline ? 'transparent' : theme.surface,
               borderColor: multiline ? 'transparent' : theme.border,
               fontFamily: theme.font,
@@ -318,6 +352,20 @@ export default function EntityInput({
             multiline && styles.multiline,
           ]}
         />
+        {Platform.OS === 'android' && multiline && highlights.length > 0 ? (
+          <HighlightedText
+            accessible={false}
+            pointerEvents="none"
+            backgroundOnly
+            text={value || ' '}
+            highlights={highlights}
+            style={[
+              styles.highlightMirror,
+              { fontFamily: theme.font, color: 'transparent' },
+              { transform: [{ translateX: -inputScrollX }, { translateY: -inputScrollY }] },
+            ]}
+          />
+        ) : null}
         {multiline ? (
           <Text
             accessible={false}
@@ -337,6 +385,17 @@ export default function EntityInput({
         >
           {caretPrefix || ' '}
         </Text>
+        {Platform.OS === 'android' && multiline && selectionAnchor ? (
+          <Text
+            accessible={false}
+            pointerEvents="none"
+            numberOfLines={1}
+            onLayout={event => setSelectionPrefixWidth(event.nativeEvent.layout.width)}
+            style={[styles.caretWidthMirror, { fontFamily: theme.font }]}
+          >
+            {selectionPrefix || ' '}
+          </Text>
+        ) : null}
         {multiline && showMarkerDock ? (
           <EntityMarkerDock onSelect={insertMarker} />
         ) : null}
@@ -373,9 +432,85 @@ export default function EntityInput({
             ))}
           </View>
         )}
+        {showAndroidHighlightMenu && highlightPalette.length > 0 ? (
+          <View
+            accessibilityRole="menu"
+            style={[
+              styles.androidHighlightMenu,
+              {
+                top: highlightMenuTop,
+                left: highlightMenuLeft,
+                width: highlightMenuWidth,
+                backgroundColor: theme.surfaceRaised,
+                borderColor: theme.border,
+              },
+            ]}
+          >
+            <View style={styles.androidSwatches}>
+              {highlightPalette.map(color => (
+                <Pressable
+                  key={color}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Highlight selected text ${color}`}
+                  onPress={() => {
+                    lastUsedHighlightColor.current = color;
+                    const covered = normalizeHighlights(highlights, value.length)
+                      .filter(item => item.end > selectionStart && item.start < selectionEnd);
+                    const fullySameColor = covered.length > 0 &&
+                      covered[0].start <= selectionStart &&
+                      covered[covered.length - 1].end >= selectionEnd &&
+                      covered.every((item, index) => item.color === color &&
+                        (index === 0 || covered[index - 1].end === item.start));
+                    onHighlightsChange?.(fullySameColor
+                      ? removeHighlight(highlights, selectionStart, selectionEnd, value.length)
+                      : applyHighlight(highlights, selectionStart, selectionEnd, color, value.length));
+                    setDismissedAndroidSelection(androidSelectionKey);
+                  }}
+                  style={styles.androidSwatchHitArea}
+                >
+                  <View style={[styles.androidSwatch, { backgroundColor: color }]} />
+                </Pressable>
+              ))}
+            </View>
+            <View style={[styles.androidMenuActions, { borderTopColor: theme.border }]}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Copy selected text"
+                onPress={async () => {
+                  try {
+                    const Clipboard = await import('expo-clipboard');
+                    await Clipboard.setStringAsync(value.slice(selectionStart, selectionEnd));
+                    setDismissedAndroidSelection(androidSelectionKey);
+                  } catch (error) {
+                    Alert.alert('Could not copy text', error instanceof Error ? error.message : String(error));
+                  }
+                }}
+                style={styles.androidMenuAction}
+              >
+                <AppText bold>Copy</AppText>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={selectionHasHighlight ? 'Remove highlight from selected text' : 'Highlight selected text'}
+                onPress={() => {
+                  if (selectionHasHighlight) {
+                    onHighlightsChange?.(removeHighlight(highlights, selectionStart, selectionEnd, value.length));
+                  } else {
+                    const color = lastUsedHighlightColor.current ?? highlightPalette[0];
+                    if (color) onHighlightsChange?.(applyHighlight(highlights, selectionStart, selectionEnd, color, value.length));
+                  }
+                  setDismissedAndroidSelection(androidSelectionKey);
+                }}
+                style={styles.androidMenuAction}
+              >
+                <AppText bold accent>{selectionHasHighlight ? 'Remove highlight' : 'Highlight'}</AppText>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
         </View>
       </FloatingFieldFrame>
-      {(hasTextSelection || (showHighlightPalette && pendingHighlightSelection)) && onHighlightsChange ? (
+      {Platform.OS !== 'android' && (hasTextSelection || (showHighlightPalette && pendingHighlightSelection)) && onHighlightsChange ? (
         <View style={[styles.highlightActions, { borderColor: theme.border, backgroundColor: theme.surface }]}>
           {!showHighlightPalette ? (
             <Pressable
@@ -535,6 +670,31 @@ const styles = StyleSheet.create({
   },
   highlightAction: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 8 },
   highlightSwatch: { width: 28, height: 28, borderRadius: 14, borderWidth: 1 },
+  androidHighlightMenu: {
+    position: 'absolute',
+    zIndex: 30,
+    elevation: 18,
+    paddingHorizontal: 8,
+    paddingTop: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+  },
+  androidSwatches: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  androidSwatchHitArea: { width: 36, height: 34, justifyContent: 'center', alignItems: 'center' },
+  androidSwatch: { width: 26, height: 17, borderRadius: 5, borderWidth: 1, borderColor: '#00000030' },
+  androidMenuActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    minHeight: 38,
+    marginTop: 4,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  androidMenuAction: { paddingHorizontal: 9, minHeight: 36, justifyContent: 'center' },
   markerButton: {
     flex: 1,
     minHeight: 40,

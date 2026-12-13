@@ -1,5 +1,16 @@
 # Memoix Changelog
 
+## [1.0.2] - 2026/12/13
+
+### ADD
+
+- Add an Android selection menu with immediate highlight color swatches, Copy, and Highlight actions.
+- Add Expo Clipboard for copying selected memory text.
+
+### FIX
+
+- Render Android highlight bands over the editable text while preserving readable text and native selection behavior.
+
 ## [1.0.1] - 2026/12/13
 
 ### ADD
