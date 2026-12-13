@@ -805,8 +805,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 9,
     paddingHorizontal: 10,
-    paddingTop: 10,
-    paddingBottom: 6,
+    paddingTop: 8,
+    paddingBottom: 4,
+    marginVertical: 2,
     justifyContent: 'center',
   },
   kpiLabel: {

@@ -1,5 +1,11 @@
 # Memoix Changelog
 
+## [1.0.3] - 2026/12/13
+
+### FIX
+
+- Reduce top and bottom padding on KPI cards by 2 and add a margin of 2 above and below each card.
+
 ## [1.0.2] - 2026/12/13
 
 ### ADD
