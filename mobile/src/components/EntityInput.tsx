@@ -11,7 +11,10 @@ import {
 } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { EntitySuggestion, getEntitySuggestions } from '../database';
+import { TextHighlight } from '../domain';
 import { useTheme } from '../theme';
+import { applyHighlight, removeHighlight, updateHighlightsForTextChange } from '../textHighlights';
+import HighlightedText from './HighlightedText';
 import { AppText, FloatingFieldFrame } from './ui';
 
 type Props = {
@@ -28,6 +31,9 @@ type Props = {
   onMarkerDockReady?: (dock: ReactNode | null) => void;
   onFocus?: () => void;
   onBlur?: () => void;
+  highlights?: TextHighlight[];
+  onHighlightsChange?: (highlights: TextHighlight[]) => void;
+  highlightPalette?: string[];
 };
 
 function findTokenAtCursor(value: string, cursor: number) {
@@ -81,11 +87,17 @@ export default function EntityInput({
   onMarkerDockReady,
   onFocus,
   onBlur,
+  highlights = [],
+  onHighlightsChange,
+  highlightPalette = [],
 }: Props) {
   const { theme } = useTheme();
   const inputRef = useRef<TextInputInstance>(null);
   const [focused, setFocused] = useState(false);
   const [selection, setSelection] = useState({ start: value.length, end: value.length });
+  const [pendingHighlightSelection, setPendingHighlightSelection] = useState<{ start: number; end: number } | null>(null);
+  const [showHighlightPalette, setShowHighlightPalette] = useState(false);
+  const previousValue = useRef(value);
   const [loadedSuggestions, setLoadedSuggestions] = useState<{
     key: string;
     items: EntitySuggestion[];
@@ -118,6 +130,27 @@ export default function EntityInput({
   const suggestionsTop = multiline
     ? Math.max(0, Math.min(caretY, inputFrameHeight - suggestionsHeight))
     : inputFrameHeight + 6;
+  const selectionStart = Math.min(selection.start, selection.end);
+  const selectionEnd = Math.max(selection.start, selection.end);
+  const hasTextSelection = multiline && selectionEnd > selectionStart;
+  const activeHighlightSelection = showHighlightPalette && pendingHighlightSelection
+    ? pendingHighlightSelection
+    : { start: selectionStart, end: selectionEnd };
+  const selectionHasHighlight = highlights.some(highlight =>
+    highlight.start < activeHighlightSelection.end && highlight.end > activeHighlightSelection.start,
+  );
+
+  useEffect(() => {
+    previousValue.current = value;
+  }, [value]);
+
+  const changeText = useCallback((nextValue: string) => {
+    if (onHighlightsChange) {
+      onHighlightsChange(updateHighlightsForTextChange(previousValue.current, nextValue, highlights));
+    }
+    previousValue.current = nextValue;
+    onChangeText(nextValue);
+  }, [highlights, onChangeText, onHighlightsChange]);
   useEffect(() => {
     if (!marker || !suggestionQuery) return;
     let active = true;
@@ -151,7 +184,7 @@ export default function EntityInput({
     const nextValue = `${before}${suggestedToken}${addTrailingSpace ? ' ' : ''}${after}`;
     const nextPosition = before.length + suggestedToken.length + Number(addTrailingSpace);
     setSelection({ start: nextPosition, end: nextPosition });
-    onChangeText(nextValue);
+    changeText(nextValue);
   };
 
   const insertMarker = useCallback((inserted: '#' | '@' | '&') => {
@@ -160,9 +193,9 @@ export default function EntityInput({
     const nextValue = `${value.slice(0, start)}${inserted}${value.slice(end)}`;
     const nextPosition = start + inserted.length;
     setSelection({ start: nextPosition, end: nextPosition });
-    onChangeText(nextValue);
+    changeText(nextValue);
     inputRef.current?.focus();
-  }, [onChangeText, selection, value]);
+  }, [changeText, selection, value]);
   const insertMarkerRef = useRef(insertMarker);
   useEffect(() => {
     insertMarkerRef.current = insertMarker;
@@ -170,6 +203,36 @@ export default function EntityInput({
   const handleMarkerPress = useCallback((inserted: '#' | '@' | '&') => {
     insertMarkerRef.current(inserted);
   }, []);
+
+  const openHighlightPalette = () => {
+    setPendingHighlightSelection({ start: selectionStart, end: selectionEnd });
+    setShowHighlightPalette(true);
+  };
+
+  const applySelectedHighlight = (color: string) => {
+    if (!pendingHighlightSelection || !onHighlightsChange) return;
+    onHighlightsChange(applyHighlight(
+      highlights,
+      pendingHighlightSelection.start,
+      pendingHighlightSelection.end,
+      color,
+      value.length,
+    ));
+    setShowHighlightPalette(false);
+    inputRef.current?.focus();
+  };
+
+  const removeSelectedHighlight = () => {
+    if (!pendingHighlightSelection || !onHighlightsChange) return;
+    onHighlightsChange(removeHighlight(
+      highlights,
+      pendingHighlightSelection.start,
+      pendingHighlightSelection.end,
+      value.length,
+    ));
+    setShowHighlightPalette(false);
+    inputRef.current?.focus();
+  };
 
   useEffect(() => {
     if (!multiline || !onMarkerDockReady) return;
@@ -202,13 +265,29 @@ export default function EntityInput({
             multiline && styles.multilineFrame,
           ]}
         >
+        {multiline && highlights.length > 0 ? (
+          <HighlightedText
+            accessible={false}
+            pointerEvents="none"
+            text={value || ' '}
+            highlights={highlights}
+            style={[
+              styles.highlightMirror,
+              { fontFamily: theme.font, color: theme.white },
+              { transform: [{ translateX: -inputScrollX }, { translateY: -inputScrollY }] },
+            ]}
+          />
+        ) : null}
         <TextInput
           ref={inputRef}
           accessibilityLabel={floatingLabel ? label : undefined}
           value={value}
-          onChangeText={onChangeText}
+          onChangeText={changeText}
           selection={selection}
-          onSelectionChange={event => setSelection(event.nativeEvent.selection)}
+          onSelectionChange={event => {
+            setSelection(event.nativeEvent.selection);
+            setShowHighlightPalette(false);
+          }}
           onScroll={event => {
             setInputScrollY(event.nativeEvent.contentOffset.y);
             setInputScrollX(event.nativeEvent.contentOffset.x);
@@ -229,7 +308,7 @@ export default function EntityInput({
           style={[
             styles.input,
             {
-              color: theme.white,
+              color: multiline && highlights.length > 0 ? 'transparent' : theme.white,
               backgroundColor: multiline ? 'transparent' : theme.surface,
               borderColor: multiline ? 'transparent' : theme.border,
               fontFamily: theme.font,
@@ -296,6 +375,48 @@ export default function EntityInput({
         )}
         </View>
       </FloatingFieldFrame>
+      {(hasTextSelection || (showHighlightPalette && pendingHighlightSelection)) && onHighlightsChange ? (
+        <View style={[styles.highlightActions, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+          {!showHighlightPalette ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={openHighlightPalette}
+              style={styles.highlightAction}
+            >
+              <AppText bold accent>HIGHLIGHT</AppText>
+            </Pressable>
+          ) : (
+            <>
+              {highlightPalette.map(color => (
+                <Pressable
+                  key={color}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Apply highlight color ${color}`}
+                  onPress={() => applySelectedHighlight(color)}
+                  style={[styles.highlightSwatch, { backgroundColor: color, borderColor: theme.border }]}
+                />
+              ))}
+              {selectionHasHighlight ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={removeSelectedHighlight}
+                  style={styles.highlightAction}
+                >
+                  <AppText bold style={{ color: theme.danger }}>REMOVE</AppText>
+                </Pressable>
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close highlight colors"
+                onPress={() => setShowHighlightPalette(false)}
+                style={styles.highlightAction}
+              >
+                <AppText muted>DONE</AppText>
+              </Pressable>
+            </>
+          )}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -339,6 +460,18 @@ const styles = StyleSheet.create({
   container: { gap: 6 },
   label: { fontSize: 11 },
   inputFrame: { position: 'relative' },
+  highlightMirror: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    minHeight: 280,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlignVertical: 'top',
+  },
   floatingSearchFrame: { flex: 1, minWidth: 0 },
   multilineFrame: { borderWidth: 1, borderRadius: 6 },
   input: {
@@ -391,6 +524,17 @@ const styles = StyleSheet.create({
     padding: 0,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
+  highlightActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+    padding: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 8,
+  },
+  highlightAction: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 8 },
+  highlightSwatch: { width: 28, height: 28, borderRadius: 14, borderWidth: 1 },
   markerButton: {
     flex: 1,
     minHeight: 40,

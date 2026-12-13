@@ -14,14 +14,16 @@ import {
   GapStats,
   Memory,
   MemoryType,
+  TextHighlight,
   Person,
   Tag,
   extractEntities,
   localDateKey,
 } from './domain';
+import { DEFAULT_HIGHLIGHT_COLORS, normalizeHighlights } from './textHighlights';
 
 const DATABASE_NAME = 'memoix.db';
-const DATABASE_VERSION = 3;
+const DATABASE_VERSION = 4;
 const BACKUP_DIRECTORY_FILE = 'memoix-backup-directory.txt';
 const AVATAR_DIRECTORY = 'avatars';
 let database: SQLite.SQLiteDatabase | null = null;
@@ -159,6 +161,13 @@ async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
         place_id INTEGER NOT NULL REFERENCES places(id) ON DELETE CASCADE,
         PRIMARY KEY (memory_id, place_id)
       );
+      CREATE TABLE IF NOT EXISTS memory_highlights (
+        memory_id INTEGER NOT NULL REFERENCES memories(id) ON DELETE CASCADE,
+        start_offset INTEGER NOT NULL CHECK (start_offset >= 0),
+        end_offset INTEGER NOT NULL CHECK (end_offset > start_offset),
+        color TEXT NOT NULL,
+        PRIMARY KEY (memory_id, start_offset)
+      );
       CREATE TABLE IF NOT EXISTS app_settings (
         key TEXT PRIMARY KEY NOT NULL,
         value TEXT NOT NULL
@@ -206,6 +215,32 @@ export async function setAppSetting(key: string, value: string): Promise<void> {
     key,
     value,
   );
+}
+
+export async function getHighlightPalette(): Promise<string[]> {
+  const saved = await getAppSetting('highlight_palette');
+  if (!saved) return [...DEFAULT_HIGHLIGHT_COLORS];
+  try {
+    const parsed: unknown = JSON.parse(saved);
+    if (
+      Array.isArray(parsed) &&
+      parsed.length > 0 &&
+      parsed.every(color => typeof color === 'string' && /^#[\da-f]{6}$/i.test(color))
+    ) {
+      return [...new Set(parsed.map(color => color.toUpperCase()))];
+    }
+  } catch {
+    return [...DEFAULT_HIGHLIGHT_COLORS];
+  }
+  return [...DEFAULT_HIGHLIGHT_COLORS];
+}
+
+export async function setHighlightPalette(colors: string[]): Promise<void> {
+  const normalized = [...new Set(colors.map(color => color.toUpperCase()))];
+  if (!normalized.length || normalized.some(color => !/^#[\da-f]{6}$/.test(color))) {
+    throw new Error('Keep at least one valid highlight color.');
+  }
+  await setAppSetting('highlight_palette', JSON.stringify(normalized));
 }
 
 async function resolveEntityIds(
@@ -437,13 +472,14 @@ async function getMemoriesByIds(
     tags: [],
     people: [],
     places: [],
+    highlights: [],
   }));
   if (!memories.length) return memories;
 
   const byId = new Map(memories.map(memory => [memory.id, memory]));
   const placeholders = memories.map(() => '?').join(', ');
   const ids = memories.map(memory => memory.id);
-  const [tagRows, peopleRows, placeRows] = await Promise.all([
+  const [tagRows, peopleRows, placeRows, highlightRows] = await Promise.all([
     db.getAllAsync<{ memory_id: number; name: string }>(
       `SELECT mt.memory_id, t.name FROM memory_tags mt
        JOIN tags t ON t.id = mt.tag_id WHERE mt.memory_id IN (${placeholders})`,
@@ -459,10 +495,22 @@ async function getMemoriesByIds(
        JOIN places p ON p.id = mp.place_id WHERE mp.memory_id IN (${placeholders})`,
       ...ids,
     ),
+    db.getAllAsync<{ memory_id: number; start_offset: number; end_offset: number; color: string }>(
+      `SELECT memory_id, start_offset, end_offset, color FROM memory_highlights
+       WHERE memory_id IN (${placeholders}) ORDER BY memory_id, start_offset`,
+      ...ids,
+    ),
   ]);
   for (const row of tagRows) byId.get(row.memory_id)?.tags.push(row.name);
   for (const row of peopleRows) byId.get(row.memory_id)?.people.push(row.mention_key);
   for (const row of placeRows) byId.get(row.memory_id)?.places.push(row.name);
+  for (const row of highlightRows) {
+    byId.get(row.memory_id)?.highlights.push({
+      start: row.start_offset,
+      end: row.end_offset,
+      color: row.color,
+    });
+  }
   return memories;
 }
 
@@ -992,6 +1040,7 @@ export async function saveMemory(input: {
   type: MemoryType;
   amount: number | null;
   occurredAt: string;
+  highlights?: TextHighlight[];
 }): Promise<void> {
   if (input.type === 'memo' && input.amount !== null) {
     throw new Error('Memo entries cannot have an amount.');
@@ -1005,6 +1054,7 @@ export async function saveMemory(input: {
 
   const db = await getDatabase();
   const entities = extractEntities(input.content);
+  const highlights = normalizeHighlights(input.highlights ?? [], input.content.length);
   await db.withTransactionAsync(async () => {
     let memoryId = input.id;
     if (memoryId) {
@@ -1028,6 +1078,16 @@ export async function saveMemory(input: {
         input.occurredAt,
       );
       memoryId = result.lastInsertRowId;
+    }
+    await db.runAsync('DELETE FROM memory_highlights WHERE memory_id = ?', memoryId);
+    for (const highlight of highlights) {
+      await db.runAsync(
+        'INSERT INTO memory_highlights (memory_id, start_offset, end_offset, color) VALUES (?, ?, ?, ?)',
+        memoryId,
+        highlight.start,
+        highlight.end,
+        highlight.color,
+      );
     }
     await linkEntities(db, memoryId, entities);
   });
@@ -1315,6 +1375,13 @@ export async function restoreBackup(): Promise<boolean> {
         CREATE TABLE IF NOT EXISTS app_settings (
           key TEXT PRIMARY KEY NOT NULL,
           value TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS memory_highlights (
+          memory_id INTEGER NOT NULL REFERENCES memories(id) ON DELETE CASCADE,
+          start_offset INTEGER NOT NULL CHECK (start_offset >= 0),
+          end_offset INTEGER NOT NULL CHECK (end_offset > start_offset),
+          color TEXT NOT NULL,
+          PRIMARY KEY (memory_id, start_offset)
         );
         PRAGMA user_version = ${DATABASE_VERSION};
       `);

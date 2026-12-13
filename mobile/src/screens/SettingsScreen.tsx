@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
 	Alert,
 	Linking,
@@ -15,14 +15,19 @@ import {
 	exportBackup,
 	restoreBackup,
 	selectBackupDirectory,
+	getHighlightPalette,
+	setHighlightPalette as persistHighlightPalette,
 } from '../database';
 import { AppText, Button, Card, Page } from '../components/ui';
 import { ThemeName, themeNames, themes, useTheme } from '../theme';
 import { useAppLock } from '../AppLockProvider';
+import { createReadableColorChoices, DEFAULT_HIGHLIGHT_COLORS } from '../textHighlights';
 
 export default function SettingsScreen() {
 	const [busy, setBusy] = useState(false);
 	const [weekStartMenuOpen, setWeekStartMenuOpen] = useState(false);
+	const [highlightPalette, setHighlightPalette] = useState<string[]>(DEFAULT_HIGHLIGHT_COLORS);
+	const [colorPickerOpen, setColorPickerOpen] = useState(false);
 	const [expandedSection, setExpandedSection] = useState<
 		'security' | 'preferences' | 'backup' | 'about' | null
 	>('preferences');
@@ -34,6 +39,27 @@ export default function SettingsScreen() {
 		enable: enableAppLock,
 		disable: disableAppLock,
 	} = useAppLock();
+
+	useEffect(() => {
+		let active = true;
+		getHighlightPalette()
+			.then(palette => {
+				if (active) setHighlightPalette(palette);
+			})
+			.catch(error => Alert.alert('Could not load highlight colors', error instanceof Error ? error.message : String(error)));
+		return () => {
+			active = false;
+		};
+	}, []);
+
+	const updateHighlightPalette = async (nextPalette: string[]) => {
+		try {
+			await persistHighlightPalette(nextPalette);
+			setHighlightPalette(nextPalette);
+		} catch (error) {
+			Alert.alert('Could not save highlight colors', error instanceof Error ? error.message : String(error));
+		}
+	};
 
 	const chooseTheme = async (nextTheme: ThemeName) => {
 		try {
@@ -86,6 +112,7 @@ export default function SettingsScreen() {
 		try {
 			const restored = await restoreBackup();
 			if (restored) {
+				setHighlightPalette(await getHighlightPalette());
 				Alert.alert(
 					'Backup restored',
 					'Your local data has been replaced with the backup.',
@@ -195,6 +222,54 @@ export default function SettingsScreen() {
 								</View>
 							</Pressable>
 						</Modal>
+		<View style={[styles.preferenceDivider, { backgroundColor: theme.border }]} />
+		<View style={styles.preferenceGroup}>
+			<AppText bold muted style={styles.groupLabel}>HIGHLIGHT COLORS</AppText>
+			<AppText muted>Colors removed here remain on memories already using them.</AppText>
+			<View style={styles.highlightPalette}>
+				{highlightPalette.map(color => (
+					<View key={color} style={styles.paletteItem}>
+						<View style={[styles.paletteSwatch, { backgroundColor: color, borderColor: theme.border }]} />
+						<Pressable
+							accessibilityRole="button"
+							accessibilityLabel={`Remove highlight color ${color}`}
+							disabled={highlightPalette.length <= 1}
+							onPress={() => void updateHighlightPalette(highlightPalette.filter(item => item !== color))}
+							style={[styles.removeColorButton, { borderColor: theme.border, opacity: highlightPalette.length <= 1 ? 0.35 : 1 }]}
+						>
+							<AppText muted>×</AppText>
+						</Pressable>
+					</View>
+				))}
+			</View>
+			<Button title="ADD COLOR" secondary onPress={() => setColorPickerOpen(true)} />
+		</View>
+		<Modal visible={colorPickerOpen} transparent animationType="fade" onRequestClose={() => setColorPickerOpen(false)}>
+			<View style={styles.selectOverlay}>
+				<Pressable style={StyleSheet.absoluteFill} onPress={() => setColorPickerOpen(false)} />
+				<View style={[styles.colorPicker, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+					<AppText bold accent>ADD HIGHLIGHT COLOR</AppText>
+					<AppText muted>Choose a readable color for highlighted text.</AppText>
+					<View style={styles.colorChoiceGrid}>
+						{createReadableColorChoices().filter(color => !highlightPalette.includes(color)).map(color => (
+							<Pressable
+								key={color}
+								accessibilityRole="button"
+								accessibilityLabel={`Add highlight color ${color}`}
+								onPress={() => {
+									void updateHighlightPalette([...highlightPalette, color]);
+									setColorPickerOpen(false);
+								}}
+								style={[styles.colorChoice, { backgroundColor: color, borderColor: theme.border }]}
+							/>
+						))}
+					</View>
+					<Pressable onPress={() => setColorPickerOpen(false)} style={styles.colorPickerDone}>
+						<AppText accent bold>DONE</AppText>
+					</Pressable>
+				</View>
+			</View>
+		</Modal>
 					</View>
 				) : null}
 			</Card>
@@ -378,6 +453,14 @@ const styles = StyleSheet.create({
 	selectOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: '#0008' },
 	selectMenu: { width: '100%', maxWidth: 360, borderWidth: 1, borderRadius: 8, paddingVertical: 6 },
 	selectOption: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
+	highlightPalette: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+	paletteItem: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+	paletteSwatch: { width: 30, height: 30, borderRadius: 15, borderWidth: 1 },
+	removeColorButton: { width: 20, height: 20, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+	colorPicker: { width: '100%', maxWidth: 360, borderWidth: 1, borderRadius: 12, padding: 16, gap: 12 },
+	colorChoiceGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 9 },
+	colorChoice: { width: 32, height: 32, borderWidth: 1, borderRadius: 16 },
+	colorPickerDone: { alignSelf: 'flex-end', minHeight: 40, justifyContent: 'center', paddingHorizontal: 8 },
 	securityRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
 	securityCopy: { flex: 1, gap: 4 },
 	securityHint: { fontSize: 11 },

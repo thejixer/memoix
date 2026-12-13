@@ -9,9 +9,10 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { Memory, MemoryType } from '../domain';
-import { deleteMemory, saveMemory } from '../database';
+import { Memory, MemoryType, TextHighlight } from '../domain';
+import { deleteMemory, getHighlightPalette, saveMemory } from '../database';
 import { useTheme } from '../theme';
+import { DEFAULT_HIGHLIGHT_COLORS, trimHighlights } from '../textHighlights';
 import EntityInput from './EntityInput';
 import { AppText, Button, DateField, FloatingTextField, Page } from './ui';
 import TabBar from './TabBar';
@@ -34,6 +35,8 @@ export default function MemoryEditor({
   const { theme, weekStartsOn } = useTheme();
   const [type, setType] = useState<MemoryType>(memory?.type ?? 'memo');
   const [content, setContent] = useState(memory?.content ?? '');
+  const [highlights, setHighlights] = useState<TextHighlight[]>(memory?.highlights ?? []);
+  const [highlightPalette, setHighlightPalette] = useState(DEFAULT_HIGHLIGHT_COLORS);
   const [amount, setAmount] = useState(
     memory?.amount == null ? '' : String(memory.amount),
   );
@@ -49,6 +52,18 @@ export default function MemoryEditor({
   const restoreScrollOffset = useRef(0);
   const memoryInputFocused = useRef(false);
   const memoryKeyboardIsOpen = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    getHighlightPalette()
+      .then(palette => {
+        if (active) setHighlightPalette(palette);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const showSubscription = Keyboard.addListener('keyboardDidShow', event => {
@@ -111,9 +126,11 @@ export default function MemoryEditor({
     }
     setSaving(true);
     try {
+      const trimmed = trimHighlights(content, highlights);
       await saveMemory({
         id: memory?.id,
-        content: content.trim(),
+        content: trimmed.text,
+        highlights: trimmed.highlights,
         type,
         amount: numericAmount,
         occurredAt: occurredAt.toISOString(),
@@ -207,6 +224,9 @@ export default function MemoryEditor({
                 label="MEMORY"
                 value={content}
                 onChangeText={setContent}
+                highlights={highlights}
+                onHighlightsChange={setHighlights}
+                highlightPalette={highlightPalette}
                 multiline
                 showMarkerDock={!keyboardEditingMemory}
                 onMarkerDockReady={setMarkerDock}
@@ -244,6 +264,9 @@ export default function MemoryEditor({
                 label="MEMORY"
                 value={content}
                 onChangeText={setContent}
+                highlights={highlights}
+                onHighlightsChange={setHighlights}
+                highlightPalette={highlightPalette}
                 multiline
                 showMarkerDock={!keyboardEditingMemory}
                 onMarkerDockReady={setMarkerDock}

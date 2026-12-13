@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Memory } from '../domain';
 import { useTheme } from '../theme';
+import HighlightedText from './HighlightedText';
 import { AppText, Card } from './ui';
 
 function dateLabel(value: string) {
@@ -49,11 +50,13 @@ export default function MemoryCard({ memory }: { memory: Memory }) {
               {memory.amount?.toLocaleString() ?? ''}
             </AppText>
             {' - '}
-            {memory.content}
+            <HighlightedText text={memory.content} highlights={memory.highlights} />
           </AppText>
         </>
       ) : (
-        <AppText>{memory.content}</AppText>
+        <AppText>
+          <HighlightedText text={memory.content} highlights={memory.highlights} />
+        </AppText>
       )}
 
       {/* Showing the tags & mentions at the bottom of the note component */}

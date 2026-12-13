@@ -1,6 +1,12 @@
 // domain.ts
 export type MemoryType = 'memo' | 'expense';
 
+export type TextHighlight = {
+  start: number;
+  end: number;
+  color: string;
+};
+
 export type Memory = {
   id: number;
   content: string;
@@ -10,6 +16,7 @@ export type Memory = {
   tags: string[];
   people: string[];
   places: string[];
+  highlights: TextHighlight[];
 };
 
 export type Person = {
