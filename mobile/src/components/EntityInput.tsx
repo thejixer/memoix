@@ -332,7 +332,6 @@ export default function EntityInput({
             onBlur?.();
           }}
           multiline={multiline}
-          contextMenuHidden={Platform.OS === 'android' && multiline}
           placeholder="#tags, @mentions and &places"
           placeholderTextColor={theme.muted}
           selectionColor={theme.green}

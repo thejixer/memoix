@@ -1,5 +1,11 @@
 # Memoix Changelog
 
+## [1.0.4] - 2026/12/13
+
+### FIX
+
+- Keep Android text selection in the memory field so the highlight menu can apply highlights, by no longer hiding the native context menu.
+
 ## [1.0.3] - 2026/12/13
 
 ### FIX
