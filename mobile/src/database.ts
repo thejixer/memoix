@@ -20,6 +20,7 @@ import {
   extractEntities,
   localDateKey,
 } from './domain';
+import { LocalizedError, Translate } from './locale';
 import { DEFAULT_HIGHLIGHT_COLORS, normalizeHighlights } from './textHighlights';
 
 const DATABASE_NAME = 'memoix.db';
@@ -29,7 +30,7 @@ const AVATAR_DIRECTORY = 'avatars';
 let database: SQLite.SQLiteDatabase | null = null;
 
 export function getAvatarUri(path: string): string {
-  if (!FileSystem.documentDirectory) throw new Error('The app storage directory is unavailable.');
+  if (!FileSystem.documentDirectory) throw new LocalizedError('errors.noStorage');
   return `${FileSystem.documentDirectory}${path}`;
 }
 
@@ -41,7 +42,7 @@ function relativeAvatarPath(uri: string): string | null {
 async function storeAvatar(uri: string): Promise<string> {
   const existingPath = relativeAvatarPath(uri);
   if (existingPath?.startsWith(`${AVATAR_DIRECTORY}/`)) return existingPath;
-  if (!FileSystem.documentDirectory) throw new Error('The app storage directory is unavailable.');
+  if (!FileSystem.documentDirectory) throw new LocalizedError('errors.noStorage');
   const directory = `${FileSystem.documentDirectory}${AVATAR_DIRECTORY}`;
   await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
   const path = `${AVATAR_DIRECTORY}/${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
@@ -85,7 +86,7 @@ export type ExpenseAnalytics = {
 
 function getBackupDirectoryPreferencePath(): string {
   if (!FileSystem.documentDirectory) {
-    throw new Error('The app storage directory is unavailable.');
+    throw new LocalizedError('errors.noStorage');
   }
   return `${FileSystem.documentDirectory}${BACKUP_DIRECTORY_FILE}`;
 }
@@ -100,7 +101,7 @@ async function getSavedBackupDirectory(): Promise<string | null> {
 
 export async function selectBackupDirectory(): Promise<boolean> {
   if (Platform.OS !== 'android') {
-    throw new Error('Choosing a backup folder is only supported on Android.');
+    throw new LocalizedError('errors.androidFolder');
   }
 
   const permissions =
@@ -238,7 +239,7 @@ export async function getHighlightPalette(): Promise<string[]> {
 export async function setHighlightPalette(colors: string[]): Promise<void> {
   const normalized = [...new Set(colors.map(color => color.toUpperCase()))];
   if (!normalized.length || normalized.some(color => !/^#[\da-f]{6}$/i.test(color))) {
-    throw new Error('Keep at least one valid highlight color.');
+    throw new LocalizedError('errors.keepColor');
   }
   await setAppSetting('highlight_palette', JSON.stringify(normalized));
 }
@@ -1043,13 +1044,13 @@ export async function saveMemory(input: {
   highlights?: TextHighlight[];
 }): Promise<void> {
   if (input.type === 'memo' && input.amount !== null) {
-    throw new Error('Memo entries cannot have an amount.');
+    throw new LocalizedError('errors.memoAmount');
   }
   if (
     input.type === 'expense' &&
     (input.amount === null || !Number.isFinite(input.amount) || input.amount < 0)
   ) {
-    throw new Error('Enter a valid non-negative expense amount.');
+    throw new LocalizedError('errors.invalidExpense');
   }
 
   const db = await getDatabase();
@@ -1104,7 +1105,7 @@ export async function savePerson(
   const db = await getDatabase();
   const key = input.mentionKey.trim().replace(/^@/, '').toLocaleLowerCase();
   if (!/^[\p{L}\p{N}_]+$/u.test(key)) {
-    throw new Error('Enter a handle using letters, numbers, and underscores.');
+    throw new LocalizedError('errors.handleFormat');
   }
 
   const previousPath = input.id
@@ -1123,7 +1124,7 @@ export async function savePerson(
         'SELECT mention_key FROM people WHERE id = ?',
         input.id,
       );
-      if (!previous) throw new Error('Person no longer exists.');
+      if (!previous) throw new LocalizedError('errors.missingPerson');
       await db.runAsync(
         `UPDATE people SET full_name = ?, mention_key = ?, description = ?,
          birthdate = ?, phone_number = ?, avatar_path = ?
@@ -1189,7 +1190,7 @@ export async function saveTag(input: { id?: number; name: string }): Promise<voi
   const db = await getDatabase();
   const name = input.name.trim().replace(/^#/, '').toLocaleLowerCase();
   if (!/^[\p{L}\p{N}_]+$/u.test(name)) {
-    throw new Error('A tag must be one word. Use letters, numbers, and underscores.');
+    throw new LocalizedError('errors.tagFormat');
   }
   await db.withTransactionAsync(async () => {
     if (input.id) {
@@ -1197,7 +1198,7 @@ export async function saveTag(input: { id?: number; name: string }): Promise<voi
         'SELECT name FROM tags WHERE id = ?',
         input.id,
       );
-      if (!previous) throw new Error('Tag no longer exists.');
+      if (!previous) throw new LocalizedError('errors.missingTag');
       await db.runAsync('UPDATE tags SET name = ? WHERE id = ?', name, input.id);
       if (previous.name !== name) {
         const memories = await db.getAllAsync<{ id: number; content: string }>(
@@ -1228,7 +1229,7 @@ export async function deleteTag(id: number): Promise<void> {
   await db.runAsync('DELETE FROM tags WHERE id = ?', id);
 }
 
-export async function exportBackup(): Promise<void> {
+export async function exportBackup(dialogTitle: string): Promise<void> {
   let directoryUri: string | null = null;
   if (Platform.OS === 'android') {
     directoryUri = await getSavedBackupDirectory();
@@ -1241,7 +1242,7 @@ export async function exportBackup(): Promise<void> {
     }
     if (!directoryUri && !(await selectBackupDirectory())) return;
     directoryUri = await getSavedBackupDirectory();
-    if (!directoryUri) throw new Error('The backup folder was not saved.');
+    if (!directoryUri) throw new LocalizedError('errors.folderNotSaved');
   }
 
   const source = await getDatabase();
@@ -1269,10 +1270,10 @@ export async function exportBackup(): Promise<void> {
     if (directoryUri) {
       await zipFile.copy(new Directory(directoryUri), { overwrite: true });
     } else {
-      if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device.');
+      if (!(await Sharing.isAvailableAsync())) throw new LocalizedError('errors.sharingUnavailable');
       await Sharing.shareAsync(zipFile.uri, {
         mimeType: 'application/zip',
-        dialogTitle: 'Export Memoix backup',
+        dialogTitle,
       });
     }
     await zipFile.delete();
@@ -1293,14 +1294,14 @@ export async function restoreBackup(): Promise<boolean> {
   const stagedName = `memoix-restore-${Date.now()}.db`;
   const liveDb = await getDatabase();
   const cacheDirectoryUri = FileSystem.cacheDirectory;
-  if (!cacheDirectoryUri) throw new Error('The app cache directory is unavailable.');
+  if (!cacheDirectoryUri) throw new LocalizedError('errors.noCache');
   const cacheDirectory = cacheDirectoryUri
     .replace(/^file:\/\//, '')
     .replace(/\/+$/, '');
   const stagedPath = `${cacheDirectoryUri}${stagedName}`;
   const selectedBytes = await new File(selection.assets[0].uri).bytes();
   const isZip = selectedBytes[0] === 0x50 && selectedBytes[1] === 0x4b;
-  let avatarFiles: Array<{ name: string; bytes: Uint8Array }> = [];
+  let avatarFiles: { name: string; bytes: Uint8Array }[] = [];
   let dbBytes: Uint8Array | null = null;
   if (isZip) {
     const archive = unzipSync(selectedBytes);
@@ -1308,7 +1309,7 @@ export async function restoreBackup(): Promise<boolean> {
     avatarFiles = Object.entries(archive)
       .filter(([name]) => name.startsWith(`${AVATAR_DIRECTORY}/`) && name.endsWith('.jpg'))
       .map(([name, bytes]) => ({ name: name.slice(AVATAR_DIRECTORY.length + 1), bytes }));
-    if (!dbBytes) throw new Error('This ZIP does not contain a Memoix database.');
+    if (!dbBytes) throw new LocalizedError('errors.zipNoDatabase');
   }
   const rollbackName = `memoix-rollback-${Date.now()}.db`;
   let staged: SQLite.SQLiteDatabase | null = null;
@@ -1347,7 +1348,7 @@ export async function restoreBackup(): Promise<boolean> {
         'memory_places',
       ].every(name => names.has(name));
     if (!isMemoixBackup) {
-      throw new Error('This file is not a valid Memoix backup.');
+      throw new LocalizedError('errors.invalidBackup');
     }
 
     rollback = await SQLite.openDatabaseAsync(rollbackName, {}, cacheDirectory);
@@ -1392,9 +1393,7 @@ export async function restoreBackup(): Promise<boolean> {
         const restoreMessage = error instanceof Error ? error.message : String(error);
         const rollbackMessage =
           rollbackError instanceof Error ? rollbackError.message : String(rollbackError);
-        throw new Error(
-          `Restore failed (${restoreMessage}), and the previous data could not be recovered (${rollbackMessage}).`,
-        );
+        throw new LocalizedError('errors.recoveryFailed', { restoreError: restoreMessage, rollbackError: rollbackMessage });
       }
       throw error;
     }
@@ -1412,14 +1411,14 @@ export async function restoreBackup(): Promise<boolean> {
   }
 }
 
-export async function confirmRestore(): Promise<boolean> {
+export async function confirmRestore(t: Translate): Promise<boolean> {
   return new Promise(resolve => {
     Alert.alert(
-      'Restore backup?',
-      'Restoring replaces all memories, people, and tags currently on this device.',
+      t('backup.confirm'),
+      t('backup.confirmDetails'),
       [
-        { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
-        { text: 'Choose backup', style: 'destructive', onPress: () => resolve(true) },
+        { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
+        { text: t('backup.choose'), style: 'destructive', onPress: () => resolve(true) },
       ],
       { cancelable: true, onDismiss: () => resolve(false) },
     );

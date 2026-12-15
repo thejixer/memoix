@@ -1,3 +1,4 @@
+import { errorMessage, useLocale } from '../locale';
 import { useCallback, useRef, useState } from 'react';
 import { Alert, Image, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
@@ -33,6 +34,7 @@ export default function PersonEditorScreen({
   person: Person | null;
   onClose: () => void;
 }) {
+  const { direction, t } = useLocale();
   const { theme, weekStartsOn } = useTheme();
   const [tab, setTab] = useState<'memories' | 'edit'>(person ? 'memories' : 'edit');
   const [fullName, setFullName] = useState(person?.fullName ?? '');
@@ -48,7 +50,7 @@ export default function PersonEditorScreen({
   const [overview, setOverview] = useState<EntityMemoryOverview>(emptyOverview);
   const [loadingMemories, setLoadingMemories] = useState(Boolean(person));
   const [loadingMore, setLoadingMore] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<Error | null>(null);
   const loadMoreLock = useRef(false);
   const requestGeneration = useRef(0);
   const toggleSortOrder = () => {
@@ -81,7 +83,7 @@ export default function PersonEditorScreen({
         })
         .catch(error => {
           if (active) {
-            setFailure(error instanceof Error ? error.message : String(error));
+            setFailure(error instanceof Error ? error : new Error(String(error)));
           }
         })
         .finally(() => {
@@ -128,7 +130,7 @@ export default function PersonEditorScreen({
         })
         .catch(error => {
           if (requestGeneration.current === generation) {
-            setFailure(error instanceof Error ? error.message : String(error));
+            setFailure(error instanceof Error ? error : new Error(String(error)));
           }
         })
         .finally(() => {
@@ -144,7 +146,7 @@ export default function PersonEditorScreen({
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert('Photo permission required', 'Allow photo access to choose an avatar.');
+        Alert.alert(t('person.photoPermission'), t('person.photoPermissionHint'));
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -162,17 +164,17 @@ export default function PersonEditorScreen({
         setAvatarUri(thumbnail.uri);
       }
     } catch (error) {
-      Alert.alert('Could not choose avatar', error instanceof Error ? error.message : String(error));
+      Alert.alert(t('person.avatarFailed'), errorMessage(error, t));
     }
   };
 
   const save = async () => {
     if (!mentionKey.trim()) {
-      Alert.alert('Handle required', 'Enter the handle used in @mentions.');
+      Alert.alert(t('person.handleRequired'), t('person.handleHint'));
       return;
     }
     if (birthdate && !isValidDate(birthdate)) {
-      Alert.alert('Invalid birthdate', 'Choose a valid calendar date.');
+      Alert.alert(t('person.invalidBirthdate'), t('person.birthdateHint'));
       return;
     }
     try {
@@ -187,23 +189,23 @@ export default function PersonEditorScreen({
       });
       onClose();
     } catch (error) {
-      Alert.alert('Could not save person', error instanceof Error ? error.message : String(error));
+      Alert.alert(t('person.saveFailed'), errorMessage(error, t));
     }
   };
 
   const remove = () => {
     if (!person) return;
-    Alert.alert('Delete person?', 'Their linked memories will remain, but the person association is removed.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('person.deleteConfirm'), t('person.deleteExplanation'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('common.delete'),
         style: 'destructive',
         onPress: async () => {
           try {
             await deletePerson(person.id);
             onClose();
           } catch (error) {
-            Alert.alert('Could not delete person', error instanceof Error ? error.message : String(error));
+            Alert.alert(t('person.deleteFailed'), errorMessage(error, t));
           }
         },
       },
@@ -213,12 +215,12 @@ export default function PersonEditorScreen({
   return (
     <Page style={styles.page} onScroll={onScroll}>
       <Pressable onPress={onClose} style={styles.backButton}>
-        <AppText accent>{'< BACK'}</AppText>
+        <AppText accent>{direction === 'rtl' ? t('common.back') + ' ›' : '‹ ' + t('common.back')}</AppText>
       </Pressable>
       <View style={styles.personHeader}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Choose person avatar"
+          accessibilityLabel={t('person.chooseAvatarHint')}
           onPress={pickAvatar}
           style={styles.avatarButton}
         >
@@ -237,17 +239,17 @@ export default function PersonEditorScreen({
               </AppText>
             </View>
           )}
-          <AppText muted style={styles.avatarLabel}>CHOOSE AVATAR</AppText>
+          <AppText muted style={styles.avatarLabel}>{t('person.chooseAvatar')}</AppText>
         </Pressable>
         <View style={styles.personHeading}>
           <AppText bold accent style={styles.handle}>
-            @{mentionKey.trim().replace(/^@/, '') || 'handle'}
+            @{mentionKey.trim().replace(/^@/, '') || t('person.handleSuffix')}
           </AppText>
           {fullName.trim() ? (
             <AppText muted numberOfLines={1}>{fullName.trim()}</AppText>
           ) : null}
           <AppText bold accent style={styles.title}>
-            {person ? '' : 'NEW PERSON'}
+            {person ? '' : t('person.new')}
           </AppText>
         </View>
       </View>
@@ -261,70 +263,70 @@ export default function PersonEditorScreen({
             onPress={() => setTab(item)}
             style={[styles.tab, tab === item && { borderBottomColor: theme.green }]}
           >
-            <AppText bold accent={tab === item}>{item.toUpperCase()}</AppText>
+            <AppText bold accent={tab === item}>{t(item === 'memories' ? 'tabs.memories' : 'tabs.edit')}</AppText>
           </Pressable>
         ))}
       </View>
       {tab === 'memories' ? (
         <View style={styles.memories}>
           <View style={styles.memorySectionHeader}>
-            <AppText bold accent>LINKED MEMORIES · {overview.total}</AppText>
+            <AppText bold accent>{t('memory.linked', { count: overview.total })}</AppText>
             <MemorySortToggle
               order={sortOrder}
               onToggle={toggleSortOrder}
             />
           </View>
-          {failure ? <Card><AppText>{failure}</AppText></Card> : null}
+          {failure ? <Card><AppText>{errorMessage(failure, t)}</AppText></Card> : null}
           {loadingMemories && !linkedMemories.length ? (
-            <AppText muted>Loading memories…</AppText>
+            <AppText muted>{t('timeline.loading')}</AppText>
           ) : linkedMemories.length ? (
             linkedMemories.map(memory => <MemoryCard key={memory.id} memory={memory} />)
           ) : (
-            <Card><AppText muted>No linked memories yet.</AppText></Card>
+            <Card><AppText muted>{t('memory.noLinked')}</AppText></Card>
           )}
-          {loadingMore ? <AppText muted>Loading more…</AppText> : null}
+          {loadingMore ? <AppText muted>{t('common.loadingMore')}</AppText> : null}
         </View>
       ) : (
         <View style={styles.form}>
           <FloatingTextField
-            label="Handle"
+            label={t('person.handle')}
             value={mentionKey}
             onChangeText={setMentionKey}
-            placeholder="e.g. ali"
+            placeholder={t('person.handleExample')}
             autoCapitalize="none"
             autoCorrect={false}
           />
           <FloatingTextField
-            label="Full name"
+            label={t('person.fullName')}
             value={fullName}
             onChangeText={setFullName}
-            placeholder="Display name"
+            placeholder={t('person.displayName')}
           />
           <OptionalDateField
             weekStartsOn={weekStartsOn}
-            label="BIRTHDATE"
+            label={t('person.birthdate')}
             value={birthdate ? new Date(`${birthdate}T12:00:00`) : null}
             onChange={date => setBirthdate(date ? localDateKey(date) : '')}
           />
           <FloatingTextField
-            label="PHONE NUMBER"
+            label={t('person.phone')}
             value={phoneNumber}
             onChangeText={setPhoneNumber}
             keyboardType="phone-pad"
-            placeholder="Optional"
+            placeholder={t('person.optional')}
           />
           <FloatingTextField
-            label="DESCRIPTION"
+            label={t('person.description')}
             value={description}
             onChangeText={setDescription}
             multiline
-            placeholder="A few details about this person"
+            placeholder={t('person.descriptionHint')}
           />
           <AppText muted style={styles.hint}>
-            Memories use @{mentionKey.trim().replace(/^@/, '') || 'handle'}; the full name is only for display.
+            {t('person.usage', { marker: `@${mentionKey.trim().replace(/^@/, '') || t('person.handleSuffix')}` })}
           </AppText>
-          <Button title="SAVE PERSON" onPress={save} />
-          {person ? <Button title="DELETE PERSON" danger onPress={remove} /> : null}
+          <Button title={t('person.save')} onPress={save} />
+          {person ? <Button title={t('person.delete')} danger onPress={remove} /> : null}
         </View>
       )}
     </Page>

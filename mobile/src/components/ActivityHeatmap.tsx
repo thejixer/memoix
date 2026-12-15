@@ -1,6 +1,7 @@
 import { ComponentRef, useMemo, useRef } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { localDateKey } from '../domain';
+import { useLocale, weekdayDate } from '../locale';
 import { useTheme } from '../theme';
 import { AppText } from './ui';
 
@@ -14,6 +15,7 @@ export default function ActivityHeatmap({
   weekStartsOn?: number;
 }) {
   const { theme } = useTheme();
+  const { direction, formatDate, t } = useLocale();
   const chartRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
   const { weeks } = useMemo(() => {
     const start = new Date(year, 0, 1, 12);
@@ -46,9 +48,11 @@ export default function ActivityHeatmap({
     const previousMonth = index > 0
       ? weeks[index - 1].find((day): day is Date => day !== null)?.getMonth() ?? -1
       : -1;
-    return month === previousMonth ? '' : date.toLocaleString('default', { month: 'short' });
+    return month === previousMonth ? '' : formatDate(date, { month: 'short' });
   });
-  const dayLabels = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].slice(weekStartsOn).concat(['S', 'M', 'T', 'W', 'T', 'F', 'S'].slice(0, weekStartsOn));
+  const dayLabels = Array.from({ length: 7 }, (_, index) =>
+    formatDate(weekdayDate((weekStartsOn + index) % 7), { weekday: 'narrow' }),
+  );
 
   return (
     <View style={styles.wrapper}>
@@ -64,7 +68,7 @@ export default function ActivityHeatmap({
         style={styles.chart}
         onContentSizeChange={() => chartRef.current?.scrollToEnd({ animated: false })}
       >
-        <View style={{ width: weeks.length * 7 }}>
+        <View style={{ width: weeks.length * 7, direction }}>
           <View style={[styles.months, { width: weeks.length * 7 }]}>
             {monthLabels.map((month, index) =>
               month ? (
@@ -72,7 +76,7 @@ export default function ActivityHeatmap({
                   key={`month-${index}`}
                   muted
                   numberOfLines={1}
-                  style={[styles.monthLabel, { left: index * 7 }]}
+                  style={[styles.monthLabel, { start: index * 7 }]}
                 >
                   {month}
                 </AppText>
@@ -90,7 +94,8 @@ export default function ActivityHeatmap({
                   return (
                     <View
                       key={dayIndex}
-                      accessibilityLabel={`${key}: ${count} memories`}
+                      accessible
+                      accessibilityLabel={t(count === 1 ? 'timeline.heatmapOne' : 'timeline.heatmapCount', { count, date: formatDate(date) })}
                       style={[styles.cell, { opacity, backgroundColor: theme.green }]}
                     />
                   );
@@ -106,12 +111,12 @@ export default function ActivityHeatmap({
 
 const styles = StyleSheet.create({
   wrapper: { flexDirection: 'row', gap: 5 },
-  chart: { flex: 1 },
+  chart: { flex: 1, direction: 'ltr' },
   labels: { justifyContent: 'space-between', paddingVertical: 1 },
   dayLabel: { height: 7, fontSize: 7, lineHeight: 7 },
   weeks: { flexDirection: 'row', gap: 1 },
   months: { position: 'relative', height: 12, marginBottom: 3 },
-  monthLabel: { position: 'absolute', width: 25, fontSize: 7, lineHeight: 10 },
+  monthLabel: { position: 'absolute', width: 28, fontSize: 7, lineHeight: 10 },
   week: { gap: 1 },
   cell: { width: 6, height: 6, borderRadius: 2 },
   emptyCell: { width: 6, height: 6 },

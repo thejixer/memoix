@@ -1,3 +1,4 @@
+import { useLocale } from '../../locale';
 import { Tabs, useRouter } from 'expo-router';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -5,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme';
 
 export default function TabLayout() {
+  const { direction, t } = useLocale();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
@@ -19,7 +21,7 @@ export default function TabLayout() {
         tabBarLabelStyle: {
           fontFamily: theme.fontBold,
           fontSize: 11,
-          letterSpacing: 0.3,
+          letterSpacing: direction === 'rtl' ? 0 : 0.3,
           marginTop: 1,
           marginBottom: 2,
         },
@@ -29,6 +31,7 @@ export default function TabLayout() {
           paddingVertical: 2,
         },
         tabBarStyle: {
+          direction,
           backgroundColor: theme.surface,
           borderTopColor: theme.border,
           borderTopWidth: 1,
@@ -52,7 +55,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Memories',
+          title: t('tabs.memories'),
+          tabBarAccessibilityLabel: t('tabs.memories'),
           tabBarIcon: ({ color, focused }) => (
             <View style={[styles.tabIconWrapper, focused && { backgroundColor: `${theme.green}18` }]}>
               <Svg width={20} height={20} viewBox="0 0 24 24" fill={color}>
@@ -65,7 +69,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="people"
         options={{
-          title: 'People',
+          title: t('tabs.people'),
+          tabBarAccessibilityLabel: t('tabs.people'),
           tabBarIcon: ({ color, focused }) => (
             <View style={[styles.tabIconWrapper, focused && { backgroundColor: `${theme.green}18` }]}>
               <Svg width={20} height={20} viewBox="0 0 24 24" fill={color}>
@@ -78,12 +83,12 @@ export default function TabLayout() {
       <Tabs.Screen
         name="create"
         options={{
-          title: 'Create',
+          title: t('tabs.create'),
           tabBarShowLabel: false,
           tabBarButton: ({ onLongPress, style, testID }) => (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Create a memo or expense"
+              accessibilityLabel={t('tabs.createHint')}
               onPress={() => router.push('/memory-editor')}
               onLongPress={onLongPress}
               testID={testID}
@@ -113,7 +118,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="expenses"
         options={{
-          title: 'Spend',
+          title: t('tabs.spend'),
+          tabBarAccessibilityLabel: t('tabs.spend'),
           tabBarIcon: ({ color, focused }) => (
             <View style={[styles.tabIconWrapper, focused && { backgroundColor: `${theme.green}18` }]}>
               <Svg width={20} height={20} viewBox="0 0 24 24" fill={color}>
@@ -126,7 +132,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="settings"
         options={{
-          title: 'Settings',
+          title: t('common.settings'),
+          tabBarAccessibilityLabel: t('common.settings'),
           tabBarIcon: ({ color, focused }) => (
             <View style={[styles.tabIconWrapper, focused && { backgroundColor: `${theme.green}18` }]}>
               <Svg width={20} height={20} viewBox="0 0 24 24" fill={color}>

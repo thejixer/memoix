@@ -1,5 +1,19 @@
 # Memoix Changelog
 
+## [1.0.6] - 2026/12/15
+
+### ADD
+
+- Add English and Persian language selection in Settings, with right-to-left layouts and localized interface text on Android and iOS.
+- Add a shared localized Gregorian date and time picker, Persian number formatting, and Persian digit support for expense entry.
+- Save the language preference in SQLite and restore it with backups, defaulting to English for older backups.
+- Add JSON translation catalogs and language registration for future translations.
+
+### REFACTOR
+
+- Replace the native date picker dependency with the shared in-app picker and update text direction handling for journal entries and charts.
+- Document language selection and translation setup in the README.
+
 ## [1.0.5] - 2026/12/13
 
 ### ADD

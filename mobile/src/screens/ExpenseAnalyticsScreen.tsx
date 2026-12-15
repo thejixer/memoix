@@ -1,3 +1,4 @@
+import { errorMessage, useLocale } from '../locale';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
@@ -34,6 +35,7 @@ const emptyAnalytics: ExpenseAnalytics = {
 };
 
 export default function ExpenseAnalyticsScreen() {
+  const { formatDate, formatNumber, t } = useLocale();
   const { weekStartsOn } = useTheme();
   const [since, setSince] = useState(() => getDefaultDateRange(weekStartsOn).since);
   const [until, setUntil] = useState(() => getDefaultDateRange(weekStartsOn).until);
@@ -42,7 +44,7 @@ export default function ExpenseAnalyticsScreen() {
   const [selectedDay, setSelectedDay] = useState<Memory[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<Error | null>(null);
   const currentFocusDate = selectedDate ?? analytics.days[analytics.days.length - 1]?.date ?? null;
   const focusDay = currentFocusDate ? new Date(`${currentFocusDate}T12:00:00`) : null;
   const focusDayTotal =
@@ -81,7 +83,7 @@ export default function ExpenseAnalyticsScreen() {
         })
         .catch(error => {
           if (active) {
-            setFailure(error instanceof Error ? error.message : String(error));
+            setFailure(error instanceof Error ? error : new Error(String(error)));
           }
         })
         .finally(() => {
@@ -139,12 +141,12 @@ export default function ExpenseAnalyticsScreen() {
 
   return (
     <Page>
-      <AppText bold accent style={styles.title}>EXPENSE ANALYTICS</AppText>
+      <AppText bold accent style={styles.title}>{t('expenses.title')}</AppText>
       <View style={styles.dates}>
         <View style={styles.dateSlot}>
           <DateFilterField
             weekStartsOn={weekStartsOn}
-            label="SINCE"
+            label={t('common.since')}
             value={since}
             compact
             clearInside
@@ -157,7 +159,7 @@ export default function ExpenseAnalyticsScreen() {
         <View style={styles.dateSlot}>
           <DateFilterField
             weekStartsOn={weekStartsOn}
-            label="UNTIL"
+            label={t('common.until')}
             value={until}
             compact
             clearInside
@@ -168,20 +170,20 @@ export default function ExpenseAnalyticsScreen() {
           />
         </View>
       </View>
-      {failure ? <Card><AppText>{failure}</AppText></Card> : null}
+      {failure ? <Card><AppText>{errorMessage(failure, t)}</AppText></Card> : null}
       <View style={styles.statsGrid}>
         {[
-          { label: 'TOTAL', value: analytics.total },
-          { label: 'MEAN', value: dailyMean },
-          { label: 'MEDIAN', value: dailyMedian },
-          { label: 'STDV', value: dailyStdDev },
-          { label: 'MAX DAY', value: maxDay?.total ?? 0 },
-          { label: 'MIN DAY', value: minDay?.total ?? 0 },
+          { label: t('common.total'), value: analytics.total },
+          { label: t('expenses.mean'), value: dailyMean },
+          { label: t('expenses.median'), value: dailyMedian },
+          { label: t('common.standardDeviation'), value: dailyStdDev },
+          { label: t('expenses.maxDay'), value: maxDay?.total ?? 0 },
+          { label: t('expenses.minDay'), value: minDay?.total ?? 0 },
         ].map(({ label, value }) => (
           <KPICard
             key={label}
             label={label}
-            value={value.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+            value={formatNumber(value, { maximumFractionDigits: 2 })}
           />
         ))}
       </View>
@@ -193,24 +195,21 @@ export default function ExpenseAnalyticsScreen() {
       <Card>
         <AppText bold accent>
           {focusDay
-            ? `EXPENSES · ${focusDay.toLocaleDateString(undefined, {
-                weekday: 'long',
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-              })}`
-            : 'EXPENSES · SELECT A DAY'}
+            ? t('expenses.selectedDay', { date: formatDate(focusDay, {
+                weekday: 'long', month: 'short', day: 'numeric', year: 'numeric',
+              }) })
+            : t('expenses.selectDay')}
         </AppText>
         {focusDay ? (
           <View style={styles.dayTotal}>
-            <AppText muted style={styles.dayTotalLabel}>DAY TOTAL</AppText>
+            <AppText muted style={styles.dayTotalLabel}>{t('expenses.dayTotal')}</AppText>
             <AppText bold accent>
-              {focusDayTotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+              {formatNumber(focusDayTotal, { maximumFractionDigits: 2 })}
             </AppText>
           </View>
         ) : null}
         {loading && !selectedDay.length ? (
-          <AppText muted>Loading expenses…</AppText>
+          <AppText muted>{t('expenses.loading')}</AppText>
         ) : selectedDay.length ? (
           selectedDay.map(expense => {
             const entities = [
@@ -225,12 +224,12 @@ export default function ExpenseAnalyticsScreen() {
             );
           })
         ) : (
-          <AppText muted>No expenses on this day.</AppText>
+          <AppText muted>{t('expenses.noneOnDay')}</AppText>
         )}
-        {loadingMore ? <AppText muted>Loading more…</AppText> : null}
+        {loadingMore ? <AppText muted>{t('common.loadingMore')}</AppText> : null}
       </Card>
-      <CompositeBarChart title="TOP 20 TAG COMBINATIONS" data={analytics.topTags} />
-      <CompositeBarChart title="TOP 20 PERSON COMBINATIONS" data={analytics.topPeople} />
+      <CompositeBarChart title={t('expenses.topTags')} data={analytics.topTags} />
+      <CompositeBarChart title={t('expenses.topPeople')} data={analytics.topPeople} />
     </Page>
   );
 }

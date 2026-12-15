@@ -1,3 +1,4 @@
+import { displayAmount, errorMessage, normalizeAmount, useLocale } from '../locale';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import {
   Alert,
@@ -17,12 +18,6 @@ import EntityInput from './EntityInput';
 import { AppText, Button, DateField, FloatingTextField, Page } from './ui';
 import TabBar from './TabBar';
 
-function formatAmountInput(value: string) {
-  const [integer, ...fraction] = value.split('.');
-  const groupedInteger = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return fraction.length ? `${groupedInteger}.${fraction.join('.')}` : groupedInteger;
-}
-
 type Props = {
   memory: Memory | null;
   onClose: () => void;
@@ -32,6 +27,7 @@ export default function MemoryEditor({
   memory,
   onClose,
 }: Props) {
+  const { direction, language, t } = useLocale();
   const { theme, weekStartsOn } = useTheme();
   const [type, setType] = useState<MemoryType>(memory?.type ?? 'memo');
   const [content, setContent] = useState(memory?.content ?? '');
@@ -111,7 +107,7 @@ export default function MemoryEditor({
 
   const submit = async () => {
     if (!content.trim()) {
-      Alert.alert('Memory text required', 'Write something before saving.');
+      Alert.alert(t('memory.textRequired'), t('memory.writeFirst'));
       return;
     }
     const numericAmount = type === 'expense' ? Number(amount) : null;
@@ -121,7 +117,7 @@ export default function MemoryEditor({
         !Number.isFinite(numericAmount) ||
         numericAmount! < 0)
     ) {
-      Alert.alert('Invalid amount', 'Enter a non-negative expense amount.');
+      Alert.alert(t('memory.invalidAmount'), t('memory.amountHint'));
       return;
     }
     setSaving(true);
@@ -137,7 +133,7 @@ export default function MemoryEditor({
       });
       onClose();
     } catch (error) {
-      Alert.alert('Could not save memory', error instanceof Error ? error.message : String(error));
+      Alert.alert(t('memory.saveFailed'), errorMessage(error, t));
     } finally {
       setSaving(false);
     }
@@ -145,10 +141,10 @@ export default function MemoryEditor({
 
   const remove = () => {
     if (!memory || saving) return;
-    Alert.alert('Delete memory?', 'This cannot be undone.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('memory.deleteConfirm'), t('memory.deletePermanent'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('common.delete'),
         style: 'destructive',
         onPress: async () => {
           setSaving(true);
@@ -156,7 +152,7 @@ export default function MemoryEditor({
             await deleteMemory(memory.id);
             onClose();
           } catch (error) {
-            Alert.alert('Could not delete memory', error instanceof Error ? error.message : String(error));
+            Alert.alert(t('memory.deleteFailed'), errorMessage(error, t));
           } finally {
             setSaving(false);
           }
@@ -178,26 +174,26 @@ export default function MemoryEditor({
       ) : null}
     >
         <View style={styles.header}>
-          <Pressable onPress={close}><AppText accent>{'< CLOSE'}</AppText></Pressable>
-          <AppText bold accent>{memory ? 'EDIT MEMORY' : 'NEW MEMORY'}</AppText>
+          <Pressable onPress={close}><AppText accent>{direction === 'rtl' ? t('common.close') + ' ›' : '‹ ' + t('common.close')}</AppText></Pressable>
+          <AppText bold accent>{memory ? t('memory.edit') : t('memory.new')}</AppText>
           <View style={styles.headerSpacer} />
         </View>
-        <TabBar items={['memo', 'expense'] as const} selected={type} onSelect={setType} swipeEnabled />
+        <TabBar items={['memo', 'expense'] as const} labels={{ memo: t('memory.memo'), expense: t('memory.expense') }} selected={type} onSelect={setType} swipeEnabled />
         {type === 'expense' ? (
           <>
             <View style={styles.expenseFields}>
               <View style={styles.amountField}>
                 <FloatingTextField
-                  label="AMOUNT"
-                  value={formatAmountInput(amount)}
-                  onChangeText={value => setAmount(value.replace(/[^\d.]/g, ''))}
+                  label={t('memory.amount')}
+                  value={displayAmount(amount, language)}
+                  onChangeText={value => setAmount(normalizeAmount(value))}
                   keyboardType="decimal-pad"
-                  placeholder="0.00"
+                  placeholder={displayAmount('0.00', language)}
                 />
               </View>
               <DateField
                 weekStartsOn={weekStartsOn}
-                label="DATE"
+                label={t('common.date')}
                 value={occurredAt}
                 onChange={date => setOccurredAt(date)}
                 mode="date"
@@ -205,7 +201,7 @@ export default function MemoryEditor({
               />
               <DateField
                 weekStartsOn={weekStartsOn}
-                label="TIME"
+                label={t('common.time')}
                 value={occurredAt}
                 onChange={date => {
                   const next = new Date(occurredAt);
@@ -221,7 +217,7 @@ export default function MemoryEditor({
               onLayout={event => { memoryInputOffset.current = event.nativeEvent.layout.y; }}
             >
               <EntityInput
-                label="MEMORY"
+                label={t('memory.body')}
                 value={content}
                 onChangeText={setContent}
                 highlights={highlights}
@@ -240,7 +236,7 @@ export default function MemoryEditor({
             <View style={styles.memoDateFields}>
               <DateField
                 weekStartsOn={weekStartsOn}
-                label="DATE"
+                label={t('common.date')}
                 value={occurredAt}
                 onChange={date => setOccurredAt(date)}
                 mode="date"
@@ -248,7 +244,7 @@ export default function MemoryEditor({
               />
               <DateField
                 weekStartsOn={weekStartsOn}
-                label="TIME"
+                label={t('common.time')}
                 value={occurredAt}
                 onChange={date => {
                   const next = new Date(occurredAt);
@@ -261,7 +257,7 @@ export default function MemoryEditor({
             </View>
             <View onLayout={event => { memoryInputOffset.current = event.nativeEvent.layout.y; }}>
               <EntityInput
-                label="MEMORY"
+                label={t('memory.body')}
                 value={content}
                 onChangeText={setContent}
                 highlights={highlights}
@@ -277,16 +273,16 @@ export default function MemoryEditor({
           </>
         )}
         <AppText muted style={styles.helper}>
-          #tag · @person · &place are linked automatically when saved.
+          {t('memory.markerHint')}
         </AppText>
         <Button
-          title={saving ? 'SAVING…' : 'SAVE MEMORY'}
+          title={saving ? t('memory.saving') : t('memory.save')}
           onPress={submit}
           disabled={saving}
         />
         {memory && (
           <Button
-            title="DELETE MEMORY"
+            title={t('memory.delete')}
             onPress={remove}
             danger
             disabled={saving}

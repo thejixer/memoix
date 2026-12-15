@@ -1,3 +1,4 @@
+import { errorMessage, useLocale } from '../locale';
 import { useCallback, useRef, useState } from 'react';
 import { Alert, NativeScrollEvent, NativeSyntheticEvent, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
@@ -26,6 +27,7 @@ export default function TagEditorScreen({
   tag: Tag | null;
   onClose: () => void;
 }) {
+  const { direction, t } = useLocale();
   const { theme } = useTheme();
   const [tab, setTab] = useState<'memories' | 'edit'>(tag ? 'memories' : 'edit');
   const [name, setName] = useState(tag?.name ?? '');
@@ -34,7 +36,7 @@ export default function TagEditorScreen({
   const [overview, setOverview] = useState<EntityMemoryOverview>(emptyOverview);
   const [loadingMemories, setLoadingMemories] = useState(Boolean(tag));
   const [loadingMore, setLoadingMore] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<Error | null>(null);
   const loadMoreLock = useRef(false);
   const requestGeneration = useRef(0);
   const toggleSortOrder = () => {
@@ -67,7 +69,7 @@ export default function TagEditorScreen({
         })
         .catch(error => {
           if (active) {
-            setFailure(error instanceof Error ? error.message : String(error));
+            setFailure(error instanceof Error ? error : new Error(String(error)));
           }
         })
         .finally(() => {
@@ -108,7 +110,7 @@ export default function TagEditorScreen({
         })
         .catch(error => {
           if (requestGeneration.current === generation) {
-            setFailure(error instanceof Error ? error.message : String(error));
+            setFailure(error instanceof Error ? error : new Error(String(error)));
           }
         })
         .finally(() => {
@@ -125,23 +127,23 @@ export default function TagEditorScreen({
       await saveTag({ ...(tag ? { id: tag.id } : {}), name });
       onClose();
     } catch (error) {
-      Alert.alert('Could not save tag', error instanceof Error ? error.message : String(error));
+      Alert.alert(t('tag.saveFailed'), errorMessage(error, t));
     }
   };
 
   const remove = () => {
     if (!tag) return;
-    Alert.alert('Delete tag?', 'This removes the tag association from matching memories.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('tag.deleteConfirm'), t('tag.deleteExplanation'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('common.delete'),
         style: 'destructive',
         onPress: async () => {
           try {
             await deleteTag(tag.id);
             onClose();
           } catch (error) {
-            Alert.alert('Could not delete tag', error instanceof Error ? error.message : String(error));
+            Alert.alert(t('tag.deleteFailed'), errorMessage(error, t));
           }
         },
       },
@@ -151,7 +153,7 @@ export default function TagEditorScreen({
   return (
     <Page style={styles.page} onScroll={onScroll}>
       <Pressable onPress={onClose} style={styles.backButton}>
-        <AppText accent>{'< BACK'}</AppText>
+        <AppText accent>{direction === 'rtl' ? t('common.back') + ' ›' : '‹ ' + t('common.back')}</AppText>
       </Pressable>
       <View style={styles.tagHeader}>
         <View style={[styles.tagMark, { backgroundColor: theme.surfaceRaised, borderColor: theme.green }]}>
@@ -159,10 +161,10 @@ export default function TagEditorScreen({
         </View>
         <View style={styles.tagHeading}>
           <AppText bold accent style={styles.tagName} numberOfLines={1}>
-            #{name.trim().replace(/^#/, '') || 'tag'}
+            #{name.trim().replace(/^#/, '') || t('editor.tag')}
           </AppText>
           <AppText bold accent style={styles.title}>
-            {tag ? '' : 'NEW TAG'}
+            {tag ? '' : t('tag.new')}
           </AppText>
         </View>
       </View>
@@ -177,7 +179,7 @@ export default function TagEditorScreen({
               onPress={() => setTab(item)}
               style={[styles.tab, tab === item && { borderBottomColor: theme.green }]}
             >
-              <AppText bold accent={tab === item}>{item.toUpperCase()}</AppText>
+              <AppText bold accent={tab === item}>{t(item === 'memories' ? 'tabs.memories' : 'tabs.edit')}</AppText>
             </Pressable>
           ))}
         </View>
@@ -185,37 +187,37 @@ export default function TagEditorScreen({
       {tab === 'memories' && tag ? (
         <View style={styles.linkedMemories}>
           <View style={styles.memorySectionHeader}>
-            <AppText bold accent>LINKED MEMORIES · {overview.total}</AppText>
+            <AppText bold accent>{t('memory.linked', { count: overview.total })}</AppText>
             <MemorySortToggle
               order={sortOrder}
               onToggle={toggleSortOrder}
             />
           </View>
-          {failure ? <Card><AppText>{failure}</AppText></Card> : null}
+          {failure ? <Card><AppText>{errorMessage(failure, t)}</AppText></Card> : null}
           {loadingMemories && !linkedMemories.length ? (
-            <AppText muted>Loading memories…</AppText>
+            <AppText muted>{t('timeline.loading')}</AppText>
           ) : linkedMemories.length ? (
             linkedMemories.map(memory => <MemoryCard key={memory.id} memory={memory} />)
           ) : (
-            <Card><AppText muted>No linked memories yet.</AppText></Card>
+            <Card><AppText muted>{t('memory.noLinked')}</AppText></Card>
           )}
-          {loadingMore ? <AppText muted>Loading more…</AppText> : null}
+          {loadingMore ? <AppText muted>{t('common.loadingMore')}</AppText> : null}
         </View>
       ) : (
         <View style={styles.form}>
           <FloatingTextField
-            label="Name"
+            label={t('common.name')}
             value={name}
             onChangeText={setName}
             autoCapitalize="none"
             autoCorrect={false}
-            placeholder="e.g. groceries"
+            placeholder={t('tag.example')}
           />
           <AppText muted style={styles.hint}>
-            Use it in memories as #{name.trim().replace(/^#/, '') || 'tag'}.
+            {t('tag.usage', { marker: `#${name.trim().replace(/^#/, '') || t('editor.tag')}` })}
           </AppText>
-          <Button title="SAVE TAG" onPress={submit} />
-          {tag ? <Button title="DELETE TAG" danger onPress={remove} /> : null}
+          <Button title={t('tag.save')} onPress={submit} />
+          {tag ? <Button title={t('tag.delete')} danger onPress={remove} /> : null}
         </View>
       )}
     </Page>

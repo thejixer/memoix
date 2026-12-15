@@ -2,7 +2,7 @@
   "expo": {
     "name": "Memoix",
     "slug": "memoix-mobile",
-    "version": "1.0.5",
+    "version": "1.0.6",
     "scheme": "memoix",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -44,7 +44,6 @@
       "expo-sharing",
       "expo-font",
       "./plugins/withThemeLauncherIcons",
-      "@react-native-community/datetimepicker",
       "expo-secure-store"
     ],
     "web": {

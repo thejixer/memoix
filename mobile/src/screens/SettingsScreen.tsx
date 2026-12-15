@@ -1,3 +1,4 @@
+import { errorMessage, Language, languages, Message, supportedLanguages, useLocale, weekdayDate } from '../locale';
 import { useEffect, useState } from 'react';
 import {
 	Alert,
@@ -24,7 +25,10 @@ import { useAppLock } from '../AppLockProvider';
 import { createReadableColorChoices, DEFAULT_HIGHLIGHT_COLORS } from '../textHighlights';
 
 export default function SettingsScreen() {
+	const { direction, formatDate, language, reloadLanguage, setLanguage, t } = useLocale();
+	const weekDays = Array.from({ length: 7 }, (_, day) => formatDate(weekdayDate(day), { weekday: 'long' }));
 	const [busy, setBusy] = useState(false);
+	const [savingLanguage, setSavingLanguage] = useState(false);
 	const [weekStartMenuOpen, setWeekStartMenuOpen] = useState(false);
 	const [highlightPalette, setHighlightPalette] = useState<string[]>(DEFAULT_HIGHLIGHT_COLORS);
 	const [colorPickerOpen, setColorPickerOpen] = useState(false);
@@ -46,18 +50,30 @@ export default function SettingsScreen() {
 			.then(palette => {
 				if (active) setHighlightPalette(palette);
 			})
-			.catch(error => Alert.alert('Could not load highlight colors', error instanceof Error ? error.message : String(error)));
+			.catch(error => Alert.alert(t('settings.loadColorsFailed'), errorMessage(error, t)));
 		return () => {
 			active = false;
 		};
-	}, []);
+	}, [t]);
 
 	const updateHighlightPalette = async (nextPalette: string[]) => {
 		try {
 			await persistHighlightPalette(nextPalette);
 			setHighlightPalette(nextPalette);
 		} catch (error) {
-			Alert.alert('Could not save highlight colors', error instanceof Error ? error.message : String(error));
+			Alert.alert(t('settings.saveColorsFailed'), errorMessage(error, t));
+		}
+	};
+
+	const chooseLanguage = async (nextLanguage: Language) => {
+		if (savingLanguage || busy || language === nextLanguage) return;
+		setSavingLanguage(true);
+		try {
+			await setLanguage(nextLanguage);
+		} catch (error) {
+			Alert.alert(t('settings.languageSaveFailed'), errorMessage(error, t));
+		} finally {
+			setSavingLanguage(false);
 		}
 	};
 
@@ -66,8 +82,8 @@ export default function SettingsScreen() {
 			await setTheme(nextTheme);
 		} catch (error) {
 			Alert.alert(
-				'Could not save theme',
-				error instanceof Error ? error.message : String(error),
+				t('settings.saveThemeFailed'),
+				errorMessage(error, t),
 			);
 		}
 	};
@@ -75,11 +91,11 @@ export default function SettingsScreen() {
 	const exportFile = async () => {
 		setBusy(true);
 		try {
-			await exportBackup();
+			await exportBackup(t('backup.shareTitle'));
 		} catch (error) {
 			Alert.alert(
-				'Backup failed',
-				error instanceof Error ? error.message : String(error),
+				t('backup.failed'),
+				errorMessage(error, t),
 			);
 		} finally {
 			setBusy(false);
@@ -92,14 +108,14 @@ export default function SettingsScreen() {
 			const selected = await selectBackupDirectory();
 			if (selected) {
 				Alert.alert(
-					'Backup folder saved',
-					'Future backups will be saved in this folder.',
+					t('backup.folderSaved'),
+					t('backup.futureFolder'),
 				);
 			}
 		} catch (error) {
 			Alert.alert(
-				'Folder selection failed',
-				error instanceof Error ? error.message : String(error),
+				t('backup.folderFailed'),
+				errorMessage(error, t),
 			);
 		} finally {
 			setBusy(false);
@@ -107,21 +123,22 @@ export default function SettingsScreen() {
 	};
 
 	const importFile = async () => {
-		if (!(await confirmRestore())) return;
+		if (!(await confirmRestore(t))) return;
 		setBusy(true);
 		try {
 			const restored = await restoreBackup();
 			if (restored) {
+				const { t: restoredText } = await reloadLanguage();
 				setHighlightPalette(await getHighlightPalette());
 				Alert.alert(
-					'Backup restored',
-					'Your local data has been replaced with the backup.',
+					restoredText('backup.restored'),
+					restoredText('backup.dataReplaced'),
 				);
 			}
 		} catch (error) {
 			Alert.alert(
-				'Restore failed',
-				error instanceof Error ? error.message : String(error),
+				t('backup.restoreFailed'),
+				errorMessage(error, t),
 			);
 		} finally {
 			setBusy(false);
@@ -133,8 +150,8 @@ export default function SettingsScreen() {
 			await Linking.openURL('mailto:aliasqar.aqchelou@gmail.com');
 		} catch (error) {
 			Alert.alert(
-				'Could not open email',
-				error instanceof Error ? error.message : String(error),
+				t('about.emailFailed'),
+				errorMessage(error, t),
 			);
 		}
 	};
@@ -145,8 +162,8 @@ export default function SettingsScreen() {
 			else await disableAppLock();
 		} catch (error) {
 			Alert.alert(
-				nextEnabled ? 'Could not enable app lock' : 'Could not disable app lock',
-				error instanceof Error ? error.message : String(error),
+				nextEnabled ? t('settings.enableLockFailed') : t('settings.disableLockFailed'),
+				errorMessage(error, t),
 			);
 		}
 	};
@@ -158,15 +175,15 @@ export default function SettingsScreen() {
 	return (
 		<Page style={styles.settingsPage}>
 			<View style={styles.pageHeading}>
-				<AppText bold style={styles.title}>Settings</AppText>
-				<AppText muted>Personalize your Memoix experience</AppText>
+				<AppText bold style={styles.title}>{t('common.settings')}</AppText>
+				<AppText muted>{t('settings.personalize')}</AppText>
 			</View>
 			<Card style={styles.settingsCard}>
-				<AccordionHeader title="PREFERENCES" expanded={expandedSection === 'preferences'} onPress={() => toggleSection('preferences')} />
+				<AccordionHeader title={t('common.preferences')} expanded={expandedSection === 'preferences'} onPress={() => toggleSection('preferences')} />
 				{expandedSection === 'preferences' ? (
 					<View style={styles.sectionContent}>
 						<View style={styles.preferenceGroup}>
-							<AppText bold muted style={styles.groupLabel}>APPEARANCE</AppText>
+							<AppText bold muted style={styles.groupLabel}>{t('settings.appearance')}</AppText>
 							<View style={styles.themeOptions}>
 								{themeNames.map(option => {
 									const palette = themes[option];
@@ -186,7 +203,7 @@ export default function SettingsScreen() {
 											]}
 										>
 											<AppText bold={selected} accent={selected} style={styles.themeName} numberOfLines={1}>
-												{option}
+												{t(themeLabels[option])}
 											</AppText>
 											<View style={styles.themeSwatches}>
 												{[palette.background, palette.surface, palette.green, palette.muted].map((color, index) => (
@@ -200,10 +217,31 @@ export default function SettingsScreen() {
 						</View>
 						<View style={[styles.preferenceDivider, { backgroundColor: theme.border }]} />
 						<View style={styles.preferenceRow}>
-							<AppText bold style={styles.preferenceLabel}>START OF THE WEEK</AppText>
+							<AppText bold style={styles.preferenceLabel}>{t('settings.language')}</AppText>
+							<View style={styles.languageOptions}>
+								{supportedLanguages.map(option => {
+									const selected = option === language;
+									return (
+										<Pressable
+											key={option}
+											accessibilityRole="radio"
+											accessibilityState={{ selected, disabled: busy || savingLanguage }}
+											disabled={busy || savingLanguage}
+											onPress={() => void chooseLanguage(option)}
+											style={[styles.languageOption, { borderColor: selected ? theme.green : theme.border, backgroundColor: selected ? theme.surfaceRaised : theme.surface }]}
+										>
+											<AppText bold={selected} accent={selected} contentDirection={languages[option].direction}>{languages[option].name}</AppText>
+										</Pressable>
+									);
+								})}
+							</View>
+						</View>
+						<View style={[styles.preferenceDivider, { backgroundColor: theme.border }]} />
+						<View style={styles.preferenceRow}>
+							<AppText bold style={styles.preferenceLabel}>{t('settings.startOfWeek')}</AppText>
 							<Pressable
 								accessibilityRole="button"
-								accessibilityLabel={`Start of the week: ${weekDays[weekStartsOn]}`}
+								accessibilityLabel={t('settings.startOfWeekValue', { day: weekDays[weekStartsOn] })}
 								accessibilityState={{ expanded: weekStartMenuOpen }}
 								onPress={() => setWeekStartMenuOpen(true)}
 								style={[styles.weekStartSelect, { backgroundColor: theme.surface, borderColor: theme.border }]}
@@ -213,20 +251,20 @@ export default function SettingsScreen() {
 							</Pressable>
 						</View>
 						<Modal visible={weekStartMenuOpen} transparent animationType="fade" onRequestClose={() => setWeekStartMenuOpen(false)}>
-							<Pressable style={styles.selectOverlay} onPress={() => setWeekStartMenuOpen(false)}>
+							<Pressable style={[styles.selectOverlay, { direction }]} onPress={() => setWeekStartMenuOpen(false)}>
 								<View style={[styles.selectMenu, { backgroundColor: theme.surface, borderColor: theme.border }]}>
 									{weekDays.map((day, index) => {
 										const selected = weekStartsOn === index;
-										return <Pressable key={day} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => { void setWeekStartsOn(index); setWeekStartMenuOpen(false); }} style={[styles.selectOption, selected && { backgroundColor: theme.surfaceRaised }]}><AppText accent={selected} bold={selected}>{day}</AppText></Pressable>;
+										return <Pressable key={index} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => { void setWeekStartsOn(index); setWeekStartMenuOpen(false); }} style={[styles.selectOption, selected && { backgroundColor: theme.surfaceRaised }]}><AppText accent={selected} bold={selected}>{day}</AppText></Pressable>;
 									})}
 								</View>
 							</Pressable>
 						</Modal>
 		<View style={[styles.preferenceDivider, { backgroundColor: theme.border }]} />
 		<View style={styles.preferenceRow}>
-			<AppText bold style={styles.preferenceLabel}>TEXT HIGHLIGHTS</AppText>
+			<AppText bold style={styles.preferenceLabel}>{t('settings.highlights')}</AppText>
 			<Switch
-				accessibilityLabel="Enable text highlights"
+				accessibilityLabel={t('settings.enableHighlights')}
 				value={highlightsEnabled}
 				onValueChange={value => void setHighlightsEnabled(value)}
 				trackColor={{ false: theme.border, true: theme.green }}
@@ -235,15 +273,15 @@ export default function SettingsScreen() {
 		</View>
 		<View style={[styles.preferenceDivider, { backgroundColor: theme.border }]} />
 		<View style={styles.preferenceGroup}>
-			<AppText bold muted style={styles.groupLabel}>HIGHLIGHT COLORS</AppText>
-			<AppText muted>Colors removed here remain on memories already using them.</AppText>
+			<AppText bold muted style={styles.groupLabel}>{t('settings.highlightColors')}</AppText>
+			<AppText muted>{t('settings.highlightRetention')}</AppText>
 			<View style={styles.highlightPalette}>
 				{highlightPalette.map(color => (
 					<View key={color} style={styles.paletteItem}>
 						<View style={[styles.paletteSwatch, { backgroundColor: color, borderColor: theme.border }]} />
 						<Pressable
 							accessibilityRole="button"
-							accessibilityLabel={`Remove highlight color ${color}`}
+							accessibilityLabel={t('settings.removeColor', { color })}
 							disabled={highlightPalette.length <= 1}
 							onPress={() => void updateHighlightPalette(highlightPalette.filter(item => item !== color))}
 							style={[styles.removeColorButton, { borderColor: theme.border, opacity: highlightPalette.length <= 1 ? 0.35 : 1 }]}
@@ -253,20 +291,20 @@ export default function SettingsScreen() {
 					</View>
 				))}
 			</View>
-			<Button title="ADD COLOR" secondary onPress={() => setColorPickerOpen(true)} />
+			<Button title={t('settings.addColor')} secondary onPress={() => setColorPickerOpen(true)} />
 		</View>
 		<Modal visible={colorPickerOpen} transparent animationType="fade" onRequestClose={() => setColorPickerOpen(false)}>
-			<View style={styles.selectOverlay}>
+			<View style={[styles.selectOverlay, { direction }]}>
 				<Pressable style={StyleSheet.absoluteFill} onPress={() => setColorPickerOpen(false)} />
 				<View style={[styles.colorPicker, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-					<AppText bold accent>ADD HIGHLIGHT COLOR</AppText>
-					<AppText muted>Choose a readable color for highlighted text.</AppText>
+					<AppText bold accent>{t('settings.addHighlightColor')}</AppText>
+					<AppText muted>{t('settings.pickReadableColor')}</AppText>
 					<View style={styles.colorChoiceGrid}>
 						{createReadableColorChoices().filter(color => !highlightPalette.includes(color)).map(color => (
 							<Pressable
 								key={color}
 								accessibilityRole="button"
-								accessibilityLabel={`Add highlight color ${color}`}
+								accessibilityLabel={t('settings.addColorValue', { color })}
 								onPress={() => {
 									void updateHighlightPalette([...highlightPalette, color]);
 									setColorPickerOpen(false);
@@ -276,7 +314,7 @@ export default function SettingsScreen() {
 						))}
 					</View>
 					<Pressable onPress={() => setColorPickerOpen(false)} style={styles.colorPickerDone}>
-						<AppText accent bold>DONE</AppText>
+						<AppText accent bold>{t('common.done')}</AppText>
 					</Pressable>
 				</View>
 			</View>
@@ -286,7 +324,7 @@ export default function SettingsScreen() {
 			</Card>
 			<Card style={styles.settingsCard}>
 				<AccordionHeader
-					title="SECURITY"
+					title={t('settings.security')}
 					expanded={expandedSection === 'security'}
 					onPress={() => toggleSection('security')}
 				/>
@@ -294,13 +332,13 @@ export default function SettingsScreen() {
 					<View style={styles.sectionContent}>
 						<View style={styles.securityRow}>
 							<View style={styles.securityCopy}>
-								<AppText bold>APP LOCK</AppText>
+								<AppText bold>{t('settings.appLock')}</AppText>
 								<AppText muted>
-									Require your device biometrics when you return to Memoix. Your device passcode may be used as a fallback.
+									{t('settings.appLockHint')}
 								</AppText>
 							</View>
 							<Switch
-								accessibilityLabel="Require authentication to open Memoix"
+								accessibilityLabel={t('settings.appLockLabel')}
 								value={appLockEnabled}
 								onValueChange={value => void toggleAppLock(value)}
 								disabled={appLockBusy || (!appLockEnabled && !deviceAuthenticationAvailable)}
@@ -310,7 +348,7 @@ export default function SettingsScreen() {
 						</View>
 						{!deviceAuthenticationAvailable && !appLockEnabled ? (
 							<AppText muted style={styles.securityHint}>
-								Set up Face ID, fingerprint, or another biometric in your device settings to enable app lock.
+								{t('settings.appLockSetup')}
 							</AppText>
 						) : null}
 					</View>
@@ -318,58 +356,52 @@ export default function SettingsScreen() {
 			</Card>
 			<Card style={styles.settingsCard}>
 				<AccordionHeader
-					title="BACKUP & RESTORE"
+					title={t('backup.section')}
 					expanded={expandedSection === 'backup'}
 					onPress={() => toggleSection('backup')}
 				/>
 				{expandedSection === 'backup' ? (
 					<View style={styles.sectionContent}>
-						<AppText bold>OFFLINE DATA</AppText>
+						<AppText bold>{t('backup.offlineData')}</AppText>
 						<AppText muted>
-							Your memories, tags, and people stay in a local SQLite database;
-							avatar thumbnails stay in private app storage. No account or network connection is
-							required.
+							{t('backup.localStorage')}
 						</AppText>
 						<AppText bold accent>
-							CREATE BACKUP
+							{t('backup.create')}
 						</AppText>
 						<AppText muted>
 							{Platform.OS === 'android'
-								? 'Backups are saved to your selected folder. Choose a folder the first time, or change it later.'
-								: 'Export a portable .zip backup using the share sheet.'}{' '}
-							Store a copy somewhere safe; app data can be lost if the app is
-							uninstalled or the device is lost. Backup files are not encrypted,
-							so save them somewhere private.
+								? t('backup.androidHint')
+								: t('backup.iosHint')}{' '}
+							{t('backup.privacy')}
 						</AppText>
 						<Button
 							title={
 								busy
-									? 'PLEASE WAIT…'
+									? t('common.wait')
 									: Platform.OS === 'android'
-										? 'SAVE ZIP BACKUP'
-										: 'SHARE ZIP BACKUP'
+										? t('backup.saveZip')
+										: t('backup.shareZip')
 							}
 							onPress={exportFile}
 							disabled={busy}
 						/>
 						{Platform.OS === 'android' ? (
 							<Button
-								title={busy ? 'PLEASE WAIT…' : 'SELECT / CHANGE BACKUP FOLDER'}
+								title={busy ? t('common.wait') : t('backup.changeFolder')}
 								onPress={changeBackupFolder}
 								disabled={busy}
 								secondary
 							/>
 						) : null}
 						<AppText bold accent>
-							RESTORE BACKUP
+							{t('backup.restore')}
 						</AppText>
 						<AppText muted>
-							Choose a Memoix .db backup. The file is validated before restore.
-							Restoring replaces all current memories, people, and tags on this
-							device.
+							{t('backup.restoreHint')}
 						</AppText>
 						<Button
-							title={busy ? 'PLEASE WAIT…' : 'RESTORE FROM FILE'}
+							title={busy ? t('common.wait') : t('backup.restoreFromFile')}
 							onPress={importFile}
 							disabled={busy}
 							danger
@@ -379,16 +411,14 @@ export default function SettingsScreen() {
 			</Card>
 			<Card style={styles.settingsCard}>
 				<AccordionHeader
-					title="ABOUT"
+					title={t('about.title')}
 					expanded={expandedSection === 'about'}
 					onPress={() => toggleSection('about')}
 				/>
 				{expandedSection === 'about' ? (
 					<View style={styles.sectionContent}>
 						<AppText muted>
-							Thanks for using Memoix! I hope it helps you keep your thoughts
-							and memories organized. Have feedback or suggestions? I&apos;d
-							love to hear from you.
+							{t('about.thanks')}
 						</AppText>
 						<View style={styles.contactRow}>
 							<AppText muted>Contact: </AppText>
@@ -408,7 +438,12 @@ export default function SettingsScreen() {
 	);
 }
 
-const weekDays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const themeLabels: Record<ThemeName, Message> = {
+	Dark: 'settings.themeDark',
+	Light: 'settings.themeLight',
+	Legacy: 'settings.themeLegacy',
+	Pink: 'settings.themePink',
+};
 
 function AccordionHeader({
 	title,
@@ -460,6 +495,8 @@ const styles = StyleSheet.create({
 	preferenceDivider: { height: StyleSheet.hairlineWidth, marginVertical: 1 },
 	preferenceRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 	preferenceLabel: { flex: 1 },
+	languageOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+	languageOption: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 8, borderWidth: 1 },
 	weekStartSelect: { minWidth: 140, minHeight: 42, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
 	selectOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: '#0008' },
 	selectMenu: { width: '100%', maxWidth: 360, borderWidth: 1, borderRadius: 8, paddingVertical: 6 },

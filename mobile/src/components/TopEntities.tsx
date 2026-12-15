@@ -1,3 +1,4 @@
+import { useLocale } from '../locale';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { EntityUsage } from '../domain';
 import { entityColorsByTheme, useTheme } from '../theme';
@@ -10,13 +11,14 @@ type Props = {
 };
 
 export default function TopEntities({ tags, mentions, onSelect }: Props) {
+  const { t } = useLocale();
   const { theme, themeName } = useTheme();
   const colors = entityColorsByTheme[themeName];
 
   return (
     <View style={styles.section}>
       <EntityRow
-        emptyLabel="NO AVAILABLE TAGS"
+        emptyLabel={t('entities.noTags')}
         entities={tags}
         prefix="#"
         colors={colors}
@@ -24,7 +26,7 @@ export default function TopEntities({ tags, mentions, onSelect }: Props) {
         onSelect={onSelect}
       />
       <EntityRow
-        emptyLabel="NO AVAILABLE MENTIONS"
+        emptyLabel={t('entities.noMentions')}
         entities={mentions}
         prefix="@"
         colorOffset={10}
@@ -53,6 +55,7 @@ function EntityRow({
   surface: string;
   onSelect?: (query: string) => void;
 }) {
+  const { formatNumber } = useLocale();
   return (
     <View style={styles.rowGroup}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -66,7 +69,7 @@ function EntityRow({
             const text = (
               <AppText numberOfLines={1} style={[styles.entityText, { color }]}>
                 {prefix}{entity.name}
-                <AppText muted style={styles.usageCount}> · {entity.usageCount}</AppText>
+                <AppText muted style={styles.usageCount}> · {formatNumber(entity.usageCount)}</AppText>
               </AppText>
             );
 

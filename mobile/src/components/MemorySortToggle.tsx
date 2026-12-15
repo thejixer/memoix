@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import type { MemorySortOrder } from '../database';
+import { useLocale } from '../locale';
 import { useTheme } from '../theme';
 
 export default function MemorySortToggle({
@@ -11,12 +12,13 @@ export default function MemorySortToggle({
   onToggle: () => void;
 }) {
   const { theme } = useTheme();
+  const { t } = useLocale();
   const newestFirst = order === 'newest';
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Sort memories: ${newestFirst ? 'newest' : 'oldest'} first`}
+      accessibilityLabel={t(newestFirst ? 'memory.newestFirst' : 'memory.oldestFirst')}
       onPress={onToggle}
       hitSlop={8}
       style={styles.button}

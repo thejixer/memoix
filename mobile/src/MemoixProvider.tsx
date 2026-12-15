@@ -1,13 +1,17 @@
+import { createLocale, errorMessage, Language, LocaleContext, readLanguage } from './locale';
 import {
   ReactNode,
   useCallback,
   useEffect,
+  useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
   SafeAreaView,
   StyleSheet,
   useColorScheme,
+  View,
 } from 'react-native';
 import { getAppSetting, initializeDatabase, setAppSetting } from './database';
 import { AppText } from './components/ui';
@@ -17,18 +21,37 @@ import { font, isThemeName, ThemeContext, ThemeName, themes } from './theme';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 
 const MINIMUM_SPLASH_DURATION_MS = 1000;
+const LANGUAGE_SETTING = 'language';
 const DynamicLauncherIcon = requireOptionalNativeModule<{ setTheme: (theme: string) => Promise<void> }>(
   'DynamicLauncherIcon',
 );
 
 export function MemoixProvider({ children }: { children: ReactNode }) {
+  const [languagePreference, setLanguageState] = useState<Language | null>(null);
+  const language = languagePreference ?? 'en';
   const systemColorScheme = useColorScheme();
+  const initialColorScheme = useRef(systemColorScheme);
   const [themePreference, setThemePreference] = useState<ThemeName | null>(null);
   const [weekStartsOn, setWeekStartsOnState] = useState(0);
   const [highlightsEnabled, setHighlightsEnabledState] = useState(true);
   const themeName = themePreference ?? (systemColorScheme === 'light' ? 'Light' : 'Dark');
   const [loading, setLoading] = useState(true);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<Error | null>(null);
+
+  const reloadLanguage = useCallback(async () => {
+    const saved = readLanguage(await getAppSetting(LANGUAGE_SETTING));
+    setLanguageState(saved);
+    return createLocale(saved);
+  }, []);
+
+  const setLanguage = useCallback(async (nextLanguage: Language) => {
+    await setAppSetting(LANGUAGE_SETTING, nextLanguage);
+    setLanguageState(nextLanguage);
+  }, []);
+
+  const locale = useMemo(() => ({
+    ...createLocale(language), setLanguage, reloadLanguage,
+  }), [language, setLanguage, reloadLanguage]);
 
   useEffect(() => {
     let active = true;
@@ -37,10 +60,12 @@ export function MemoixProvider({ children }: { children: ReactNode }) {
 
     initializeDatabase()
       .then(async () => {
+        const savedLanguage = readLanguage(await getAppSetting(LANGUAGE_SETTING));
         const savedTheme = await getAppSetting('theme');
         const savedWeekStart = await getAppSetting('week_starts_on');
         const savedHighlightsEnabled = await getAppSetting('highlights_enabled');
         if (active) {
+          setLanguageState(savedLanguage);
           setHighlightsEnabledState(savedHighlightsEnabled !== '0');
           const parsedWeekStart = Number(savedWeekStart);
           if (Number.isInteger(parsedWeekStart) && parsedWeekStart >= 0 && parsedWeekStart <= 6) {
@@ -48,17 +73,18 @@ export function MemoixProvider({ children }: { children: ReactNode }) {
           }
           const initialTheme = isThemeName(savedTheme)
             ? savedTheme
-            : systemColorScheme === 'light' ? 'Light' : 'Dark';
+            : initialColorScheme.current === 'light' ? 'Light' : 'Dark';
           if (isThemeName(savedTheme)) setThemePreference(savedTheme);
           void DynamicLauncherIcon?.setTheme(initialTheme).catch(() => undefined);
         }
       })
       .catch(error => {
         if (active) {
-          setFailure(error instanceof Error ? error.message : String(error));
+          setFailure(error instanceof Error ? error : new Error(String(error)));
         }
       })
       .finally(() => {
+        if (!active) return;
         const remainingSplashTime = Math.max(
           0,
           MINIMUM_SPLASH_DURATION_MS - (Date.now() - startedAt),
@@ -90,8 +116,9 @@ export function MemoixProvider({ children }: { children: ReactNode }) {
     setHighlightsEnabledState(enabled);
   }, []);
 
+  const fontFamily = locale.direction === 'rtl' ? undefined : font;
   const themeContext = {
-    theme: { ...themes[themeName], font, fontBold: font },
+    theme: { ...themes[themeName], font: fontFamily, fontBold: fontFamily },
     themeName,
     setTheme,
     weekStartsOn,
@@ -100,34 +127,29 @@ export function MemoixProvider({ children }: { children: ReactNode }) {
     setHighlightsEnabled,
   };
 
-  if (loading) {
-    return (
-      <ThemeContext.Provider value={themeContext}>
-        <StartupSplash />
-      </ThemeContext.Provider>
-    );
-  }
-
-  if (failure) {
-    return (
-      <ThemeContext.Provider value={themeContext}>
-        <SafeAreaView style={[styles.centered, { backgroundColor: themeContext.theme.background }]}>
-          <AppText bold style={[styles.error, { color: themeContext.theme.danger }]}>DATABASE ERROR</AppText>
-          <AppText>{failure}</AppText>
-          <AppText muted>Restart the app after resolving the local storage issue.</AppText>
-        </SafeAreaView>
-      </ThemeContext.Provider>
-    );
-  }
-
   return (
-    <ThemeContext.Provider value={themeContext}>
-      <AppLockProvider>{children}</AppLockProvider>
-    </ThemeContext.Provider>
+    <LocaleContext.Provider value={locale}>
+      <ThemeContext.Provider value={themeContext}>
+        <View style={[styles.root, { direction: locale.direction, backgroundColor: themeContext.theme.background }]}>
+          {loading ? (
+            <StartupSplash showCopy={languagePreference !== null} />
+          ) : failure ? (
+            <SafeAreaView style={styles.centered}>
+              <AppText bold style={[styles.error, { color: themeContext.theme.danger }]}>{locale.t('startup.databaseError')}</AppText>
+              <AppText>{errorMessage(failure, locale.t)}</AppText>
+              <AppText muted>{locale.t('startup.databaseRecovery')}</AppText>
+            </SafeAreaView>
+          ) : (
+            <AppLockProvider>{children}</AppLockProvider>
+          )}
+        </View>
+      </ThemeContext.Provider>
+    </LocaleContext.Provider>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   centered: {
     flex: 1,
     alignItems: 'center',

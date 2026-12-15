@@ -1,3 +1,4 @@
+import { errorMessage, useLocale } from '../locale';
 import { useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AppText, BackButton, Card, Page } from '../components/ui';
@@ -6,11 +7,12 @@ import { getTagById } from '../database';
 import { Tag } from '../domain';
 
 export default function TagEditorRoute() {
+  const { t } = useLocale();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const router = useRouter();
   const [tag, setTag] = useState<Tag | null>(null);
   const [loading, setLoading] = useState(Boolean(id));
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<Error | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -20,7 +22,7 @@ export default function TagEditorRoute() {
         if (active) setTag(result);
       })
       .catch(error => {
-        if (active) setFailure(error instanceof Error ? error.message : String(error));
+        if (active) setFailure(error instanceof Error ? error : new Error(String(error)));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -30,12 +32,12 @@ export default function TagEditorRoute() {
     };
   }, [id]);
 
-  if (loading) return <Page><AppText muted>Loading tag…</AppText></Page>;
+  if (loading) return <Page><AppText muted>{t('tag.loading')}</AppText></Page>;
   if (failure) {
     return (
       <Page>
         <BackButton onPress={() => router.back()} />
-        <Card><AppText>{failure}</AppText></Card>
+        <Card><AppText>{errorMessage(failure, t)}</AppText></Card>
       </Page>
     );
   }
@@ -43,7 +45,7 @@ export default function TagEditorRoute() {
     return (
       <Page>
         <BackButton onPress={() => router.back()} />
-        <AppText bold accent>TAG NOT FOUND</AppText>
+        <AppText bold accent>{t('tag.notFound')}</AppText>
       </Page>
     );
   }

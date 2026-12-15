@@ -1,3 +1,4 @@
+import { textDirection, useLocale } from '../locale';
 import { ReactNode, RefObject, useEffect, useState } from 'react';
 import {
   Animated,
@@ -18,9 +19,7 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
-import DateTimePicker, {
-  DateTimePickerEvent,
-} from '@react-native-community/datetimepicker';
+import LocalizedDatePicker from './LocalizedDatePicker';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
@@ -43,6 +42,7 @@ export function Page({
   scrollRef?: RefObject<ScrollViewInstance | null>;
 }) {
   const { theme } = useTheme();
+  const { direction } = useLocale();
   const insets = useSafeAreaInsets();
   const safeAreaPadding = {
     paddingTop: 16 + insets.top,
@@ -63,7 +63,7 @@ export function Page({
     <View style={[styles.pageContent, styles.fill, style, safeAreaPadding]}>{children}</View>
   );
   const page = (
-    <View style={[styles.page, { backgroundColor: theme.background }]}>
+    <View style={[styles.page, { backgroundColor: theme.background, direction }]}>
       {content}
       {footer}
     </View>
@@ -85,6 +85,7 @@ export function AppText({
   muted = false,
   accent = false,
   numberOfLines,
+  contentDirection,
 }: {
   children: ReactNode;
   style?: StyleProp<TextStyle>;
@@ -92,8 +93,11 @@ export function AppText({
   muted?: boolean;
   accent?: boolean;
   numberOfLines?: number;
+  contentDirection?: 'ltr' | 'rtl';
 }) {
   const { theme } = useTheme();
+  const { direction } = useLocale();
+  const writingDirection = contentDirection ?? direction;
   return (
     <Text
       style={[
@@ -101,9 +105,13 @@ export function AppText({
         {
           color: accent ? theme.green : muted ? theme.muted : theme.white,
           fontFamily: theme.font,
+          direction: writingDirection,
+          writingDirection,
+          textAlign: 'left',
           ...(bold ? { fontWeight: '700' as const } : {}),
         },
         style,
+        writingDirection === 'rtl' && { letterSpacing: 0 },
       ]}
       numberOfLines={numberOfLines}
     >
@@ -219,9 +227,12 @@ export function FloatingTextField({
   ...props
 }: FloatingTextFieldProps) {
   const { theme } = useTheme();
+  const { direction } = useLocale();
   const [focused, setFocused] = useState(false);
   const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue ?? '');
-  const hasValue = (value ?? uncontrolledValue).length > 0;
+  const fieldValue = value ?? uncontrolledValue;
+  const hasValue = fieldValue.length > 0;
+  const writingDirection = textDirection(fieldValue, direction);
   const shouldFloatLabel = Boolean(
     label && (placeholder || focused || hasValue),
   );
@@ -259,7 +270,7 @@ export function FloatingTextField({
         style={[
           styles.floatingInput,
           multiline && styles.floatingInputMultiline,
-          { color: theme.white, fontFamily: theme.font },
+          { color: theme.white, fontFamily: theme.font, direction: writingDirection, writingDirection, textAlign: 'left' },
           style,
         ]}
       />
@@ -348,7 +359,7 @@ export function FloatingFieldFrame({
           style={[
             styles.floatingLabel,
             {
-              left: icon ? 39 : (labelOffset ?? 12),
+              start: icon ? 39 : (labelOffset ?? 12),
               backgroundColor: theme.surface,
             },
             {
@@ -426,23 +437,18 @@ export function DateField({
   compact?: boolean;
   weekStartsOn?: number;
 }) {
+  const { formatDate, t } = useLocale();
   const [open, setOpen] = useState(false);
   const display = mode === 'time'
-    ? value.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : mode === 'datetime'
-      ? value.toLocaleString()
-      : value.toLocaleDateString();
-  const onPickerChange = (event: DateTimePickerEvent, date?: Date) => {
-    setOpen(false);
-    if (event.type === 'set' && date) onChange(date);
-  };
+    ? formatDate(value, { hour: '2-digit', minute: '2-digit' })
+    : formatDate(value, mode === 'datetime' ? { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' } : undefined);
 
   return (
     <View style={[styles.field, compact && styles.compactExpenseDateField]}>
       <FloatingFieldFrame label={label} floatLabel focused={open} compact={compact}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${label}: ${display}`}
+          accessibilityLabel={t('common.labelValue', { label, value: display })}
           accessibilityState={{ expanded: open }}
           style={styles.datePickerButton}
           onPress={() => setOpen(true)}
@@ -453,12 +459,13 @@ export function DateField({
         </Pressable>
       </FloatingFieldFrame>
       {open && (
-        <DateTimePicker
+        <LocalizedDatePicker
+          label={label}
           value={value}
           mode={mode === 'datetime' ? 'date' : mode}
-          display="default"
-          firstDayOfWeek={weekStartsOn as 0 | 1 | 2 | 3 | 4 | 5 | 6}
-          onChange={onPickerChange}
+          weekStartsOn={weekStartsOn}
+          onCancel={() => setOpen(false)}
+          onSelect={date => { setOpen(false); onChange(date); }}
         />
       )}
     </View>
@@ -476,12 +483,10 @@ export function OptionalDateField({
   onChange: (date: Date | null) => void;
   weekStartsOn?: number;
 }) {
+  const { t, formatDate } = useLocale();
   const [open, setOpen] = useState(false);
   const selected = value ?? new Date();
-  const onPickerChange = (event: DateTimePickerEvent, date?: Date) => {
-    setOpen(false);
-    if (event.type === 'set' && date) onChange(date);
-  };
+  const display = value ? formatDate(value) : t('common.unspecified');
 
   return (
     <View style={styles.field}>
@@ -490,13 +495,13 @@ export function OptionalDateField({
           <FloatingFieldFrame label={label} floatLabel focused={open} compact>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`${label}: ${value ? value.toLocaleDateString() : 'Not specified'}`}
+              accessibilityLabel={t('common.labelValue', { label, value: display })}
               accessibilityState={{ expanded: open }}
               onPress={() => setOpen(true)}
               style={styles.datePickerButton}
             >
               <AppText muted={!value}>
-                {value ? value.toLocaleDateString() : 'Not specified'}
+                {display}
               </AppText>
             </Pressable>
           </FloatingFieldFrame>
@@ -504,21 +509,21 @@ export function OptionalDateField({
         {value ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Clear date"
+            accessibilityLabel={t('common.clearDate')}
             onPress={() => onChange(null)}
             style={styles.clearDate}
           >
-            <AppText accent>CLEAR</AppText>
+            <AppText accent>{t('common.clear')}</AppText>
           </Pressable>
         ) : null}
       </View>
       {open && (
-        <DateTimePicker
+        <LocalizedDatePicker
+          label={label}
           value={selected}
-          mode="date"
-          display="default"
-          firstDayOfWeek={weekStartsOn as 0 | 1 | 2 | 3 | 4 | 5 | 6}
-          onChange={onPickerChange}
+          weekStartsOn={weekStartsOn}
+          onCancel={() => setOpen(false)}
+          onSelect={date => { setOpen(false); onChange(date); }}
         />
       )}
     </View>
@@ -545,13 +550,13 @@ export function DateFilterField({
   weekStartsOn?: number;
 }) {
   const { theme } = useTheme();
+  const { t, formatDate } = useLocale();
   const [open, setOpen] = useState(false);
   const selected = value ? new Date(`${value}T12:00:00`) : new Date();
 
-  const onPickerChange = (event: DateTimePickerEvent, date?: Date) => {
+  const onPickerChange = (date: Date) => {
     setOpen(false);
-    if (event.type !== 'set' || !date) return;
-    const year = date.getFullYear();
+    const year = String(date.getFullYear()).padStart(4, '0');
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
     onChange(`${year}-${month}-${day}`);
@@ -563,7 +568,7 @@ export function DateFilterField({
         <View style={[compact && clearInside && styles.compactDateButtonWrap]}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${label} date`}
+            accessibilityLabel={t('common.dateField', { label })}
             style={[
               styles.input,
               inputThemeStyle(theme),
@@ -591,7 +596,7 @@ export function DateFilterField({
                   </AppText>
                   <AppText numberOfLines={1} style={[styles.compactDateText, small && styles.smallCompactDateText]}>
                     {value
-                      ? new Date(`${value}T12:00:00`).toLocaleDateString([], {
+                      ? formatDate(selected, {
                           month: 'numeric',
                           day: 'numeric',
                           ...(showYear ? { year: 'numeric' as const } : {}),
@@ -601,13 +606,13 @@ export function DateFilterField({
                 </View>
               </View>
             ) : (
-              <AppText numberOfLines={1}>{label}: {value || 'N/A'}</AppText>
+              <AppText numberOfLines={1}>{t('common.labelValue', { label, value: value ? formatDate(selected) : t('common.notAvailable') })}</AppText>
             )}
           </Pressable>
           {compact && clearInside && value ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Clear ${label} date`}
+              accessibilityLabel={t('common.clearField', { label })}
               onPress={() => onChange('')}
               style={styles.compactDateClearInside}
               hitSlop={2}
@@ -619,7 +624,7 @@ export function DateFilterField({
         {!(compact && clearInside) && value ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Clear ${label} date`}
+            accessibilityLabel={t('common.clearField', { label })}
             onPress={() => onChange('')}
             style={compact ? styles.clearDateCompact : styles.clearDate}
           >
@@ -628,12 +633,12 @@ export function DateFilterField({
         ) : null}
       </View>
       {open && (
-        <DateTimePicker
+        <LocalizedDatePicker
+          label={label}
           value={selected}
-          mode="date"
-          display="default"
-          firstDayOfWeek={weekStartsOn as 0 | 1 | 2 | 3 | 4 | 5 | 6}
-          onChange={onPickerChange}
+          weekStartsOn={weekStartsOn}
+          onCancel={() => setOpen(false)}
+          onSelect={onPickerChange}
         />
       )}
     </View>
@@ -674,7 +679,8 @@ export function Chip({
 }
 
 export function BackButton({ onPress }: { onPress: () => void }) {
-  return <Button title="< BACK" secondary onPress={onPress} style={styles.backButton} />;
+  const { t, direction } = useLocale();
+  return <Button title={direction === 'rtl' ? t('common.back') + ' ›' : '‹ ' + t('common.back')} secondary onPress={onPress} style={styles.backButton} />;
 }
 
 const styles = StyleSheet.create({
@@ -728,11 +734,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  compactDateInputWithClear: { paddingRight: 34 },
+  compactDateInputWithClear: { paddingEnd: 34 },
   compactDateClearInside: {
     position: 'absolute',
     top: 0,
-    right: 0,
+    end: 0,
     width: 34,
     height: '100%',
     alignItems: 'center',
@@ -774,7 +780,7 @@ const styles = StyleSheet.create({
     minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 8,
+    marginEnd: 8,
   },
   floatingIconMultiline: { minHeight: 0, justifyContent: 'flex-start', paddingTop: 13 },
   floatingInput: {
@@ -813,7 +819,7 @@ const styles = StyleSheet.create({
   kpiLabel: {
     position: 'absolute',
     top: -8,
-    left: 10,
+    start: 10,
     zIndex: 1,
     paddingHorizontal: 4,
   },

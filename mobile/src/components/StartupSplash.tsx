@@ -1,8 +1,10 @@
+import { useLocale } from '../locale';
 import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
 import { AppText } from './ui';
 import { useTheme } from '../theme';
 
-export default function StartupSplash() {
+export default function StartupSplash({ showCopy }: { showCopy: boolean }) {
+  const { direction, t } = useLocale();
   const { theme } = useTheme();
 
   return (
@@ -15,17 +17,17 @@ export default function StartupSplash() {
             style={styles.mark}
           />
         </View>
-        <Text style={[styles.wordmark, { color: theme.white }]}>
+        <Text style={[styles.wordmark, { color: theme.white, direction: 'ltr', writingDirection: 'ltr' }]}>
           memo<Text style={{ color: theme.green }}>ix</Text>
         </Text>
-        <Text style={[styles.tagline, { color: theme.muted }]}>
-          CHERISH EVERY MOMENT
+        <Text style={[styles.tagline, { color: theme.muted, writingDirection: direction }, direction === 'rtl' && { letterSpacing: 0 }]}>
+          {showCopy ? t('common.tagline') : ' '}
         </Text>
         <View style={[styles.accentLine, { backgroundColor: theme.green }]} />
       </View>
       <View style={styles.loading}>
         <ActivityIndicator color={theme.green} />
-        <AppText accent>OPENING LOCAL DATABASE…</AppText>
+        <AppText accent>{showCopy ? t('startup.opening') : ' '}</AppText>
       </View>
     </View>
   );

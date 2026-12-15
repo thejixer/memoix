@@ -1,3 +1,4 @@
+import { errorMessage, textDirection, useLocale } from '../locale';
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
@@ -92,6 +93,14 @@ export default function EntityInput({
   onHighlightsChange,
   highlightPalette = [],
 }: Props) {
+  const { direction, t } = useLocale();
+  const contentDirection = textDirection(value, direction);
+  const inputDirection = multiline ? contentDirection : direction;
+  const bidiStyle = {
+    direction: inputDirection,
+    writingDirection: contentDirection,
+    textAlign: inputDirection === contentDirection ? 'left' as const : 'right' as const,
+  };
   const { theme, highlightsEnabled } = useTheme();
   const inputRef = useRef<TextInputInstance>(null);
   const [focused, setFocused] = useState(false);
@@ -126,11 +135,17 @@ export default function EntityInput({
   const caretY = caret ? 10 + caret.line.y + caret.line.height - inputScrollY : 0;
   const caretPrefix = multiline ? caret?.prefix ?? '' : value.slice(0, selection.end);
   const suggestionsWidth = Math.min(inputFrameWidth, 260);
-  const caretX = (multiline ? 12 : floatingLabel ? 26 : 38) + caretPrefixWidth - inputScrollX;
-  const suggestionsLeft = Math.max(
-    0,
-    Math.min(caretX - 24, inputFrameWidth - suggestionsWidth),
-  );
+  const textStartInset = multiline ? 12 : floatingLabel ? 26 : 38;
+  const textEndInset = 12;
+  const getTextX = (prefixWidth: number) => {
+    const beforeText = contentDirection === direction ? textStartInset : textEndInset;
+    return (contentDirection === 'rtl' ? inputFrameWidth - beforeText - prefixWidth : beforeText + prefixWidth) - inputScrollX;
+  };
+  const getMenuStart = (physicalLeft: number, width: number, margin: number) => {
+    const left = Math.max(margin, Math.min(physicalLeft, inputFrameWidth - width - margin));
+    return direction === 'rtl' ? inputFrameWidth - width - left : left;
+  };
+  const suggestionsStart = getMenuStart(getTextX(caretPrefixWidth) - 24, suggestionsWidth, 0);
   const suggestionsTop = multiline
     ? Math.max(0, Math.min(caretY, inputFrameHeight - suggestionsHeight))
     : inputFrameHeight + 6;
@@ -144,10 +159,7 @@ export default function EntityInput({
   const showAndroidHighlightMenu = Platform.OS === 'android' && hasTextSelection &&
     highlightsEnabled && Boolean(onHighlightsChange) && dismissedAndroidSelection !== androidSelectionKey;
   const highlightMenuWidth = Math.max(0, Math.min(inputFrameWidth - 8, 280));
-  const highlightMenuLeft = Math.max(
-    4,
-    Math.min(12 + selectionPrefixWidth - inputScrollX - 100, inputFrameWidth - highlightMenuWidth - 4),
-  );
+  const highlightMenuStart = getMenuStart(getTextX(selectionPrefixWidth) - 100, highlightMenuWidth, 4);
   const highlightMenuTop = Math.max(
     4,
     Math.min(selectionAnchorY > 82 ? selectionAnchorY - 78 : selectionAnchorY + 22, inputFrameHeight - 78),
@@ -190,8 +202,8 @@ export default function EntityInput({
           if (!active) return;
           setLoadedSuggestions({ key: suggestionKey, items: [] });
           Alert.alert(
-            'Could not load suggestions',
-            error instanceof Error ? error.message : String(error),
+            t('editor.suggestionsFailed'),
+            errorMessage(error, t),
           );
         });
     }, 120);
@@ -199,7 +211,7 @@ export default function EntityInput({
       active = false;
       clearTimeout(timer);
     };
-  }, [loadSuggestions, marker, suggestionKey, suggestionQuery]);
+  }, [loadSuggestions, marker, suggestionKey, suggestionQuery, t]);
 
   const select = (suggestedToken: string) => {
     if (!tokenAtCursor) return;
@@ -298,6 +310,7 @@ export default function EntityInput({
             highlights={highlights}
             style={[
               styles.highlightMirror,
+              bidiStyle,
               { fontFamily: theme.font, color: theme.white },
               { transform: [{ translateX: -inputScrollX }, { translateY: -inputScrollY }] },
             ]}
@@ -305,7 +318,7 @@ export default function EntityInput({
         ) : null}
         <TextInput
           ref={inputRef}
-          accessibilityLabel={floatingLabel ? label : undefined}
+          accessibilityLabel={label ?? t('editor.placeholder')}
           value={value}
           onChangeText={changeText}
           selection={selection}
@@ -332,7 +345,7 @@ export default function EntityInput({
             onBlur?.();
           }}
           multiline={multiline}
-          placeholder="#tags, @mentions and &places"
+          placeholder={t('editor.placeholder')}
           placeholderTextColor={theme.muted}
           selectionColor={theme.green}
           autoCapitalize="sentences"
@@ -349,6 +362,7 @@ export default function EntityInput({
             !multiline && styles.searchInput,
             floatingLabel && styles.floatingSearchInput,
             multiline && styles.multiline,
+            bidiStyle,
           ]}
         />
         {Platform.OS === 'android' && multiline && highlightsEnabled && highlights.length > 0 ? (
@@ -360,6 +374,7 @@ export default function EntityInput({
             highlights={highlights}
             style={[
               styles.highlightMirror,
+              bidiStyle,
               { fontFamily: theme.font, color: '#00000001' },
               { transform: [{ translateX: -inputScrollX }, { translateY: -inputScrollY }] },
             ]}
@@ -370,7 +385,7 @@ export default function EntityInput({
             accessible={false}
             pointerEvents="none"
             onTextLayout={event => setTextLines(event.nativeEvent.lines)}
-            style={[styles.caretMirror, { fontFamily: theme.font }]}
+            style={[styles.caretMirror, bidiStyle, { fontFamily: theme.font }]}
           >
             {value || ' '}
           </Text>
@@ -412,7 +427,7 @@ export default function EntityInput({
               styles.suggestions,
               {
                 top: suggestionsTop,
-                left: suggestionsLeft,
+                start: suggestionsStart,
                 width: suggestionsWidth,
                 backgroundColor: theme.surface,
                 borderColor: theme.border,
@@ -438,7 +453,7 @@ export default function EntityInput({
               styles.androidHighlightMenu,
               {
                 top: highlightMenuTop,
-                left: highlightMenuLeft,
+                start: highlightMenuStart,
                 width: highlightMenuWidth,
                 backgroundColor: theme.surfaceRaised,
                 borderColor: theme.border,
@@ -450,7 +465,7 @@ export default function EntityInput({
                 <Pressable
                   key={color}
                   accessibilityRole="button"
-                  accessibilityLabel={`Highlight selected text ${color}`}
+                  accessibilityLabel={t('editor.highlightWithColor', { color })}
                   onPress={() => {
                     lastUsedHighlightColor.current = color;
                     const covered = normalizeHighlights(highlights, value.length)
@@ -474,23 +489,23 @@ export default function EntityInput({
             <View style={[styles.androidMenuActions, { borderTopColor: theme.border }]}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Copy selected text"
+                accessibilityLabel={t('editor.copySelection')}
                 onPress={async () => {
                   try {
                     const Clipboard = await import('expo-clipboard');
                     await Clipboard.setStringAsync(value.slice(selectionStart, selectionEnd));
                     setDismissedAndroidSelection(androidSelectionKey);
                   } catch (error) {
-                    Alert.alert('Could not copy text', error instanceof Error ? error.message : String(error));
+                    Alert.alert(t('editor.copyFailed'), errorMessage(error, t));
                   }
                 }}
                 style={styles.androidMenuAction}
               >
-                <AppText bold>Copy</AppText>
+                <AppText bold>{t('editor.copy')}</AppText>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={selectionHasHighlight ? 'Remove highlight from selected text' : 'Highlight selected text'}
+                accessibilityLabel={selectionHasHighlight ? t('editor.removeSelectionHighlight') : t('editor.highlightSelection')}
                 onPress={() => {
                   if (selectionHasHighlight) {
                     onHighlightsChange?.(removeHighlight(highlights, selectionStart, selectionEnd, value.length));
@@ -502,7 +517,7 @@ export default function EntityInput({
                 }}
                 style={styles.androidMenuAction}
               >
-                <AppText bold accent>{selectionHasHighlight ? 'Remove highlight' : 'Highlight'}</AppText>
+                <AppText bold accent>{selectionHasHighlight ? t('editor.removeHighlight') : t('editor.highlight')}</AppText>
               </Pressable>
             </View>
           </View>
@@ -517,7 +532,7 @@ export default function EntityInput({
               onPress={openHighlightPalette}
               style={styles.highlightAction}
             >
-              <AppText bold accent>HIGHLIGHT</AppText>
+              <AppText bold accent>{t('editor.highlightHeading')}</AppText>
             </Pressable>
           ) : (
             <>
@@ -525,7 +540,7 @@ export default function EntityInput({
                 <Pressable
                   key={color}
                   accessibilityRole="button"
-                  accessibilityLabel={`Apply highlight color ${color}`}
+                  accessibilityLabel={t('editor.applyColor', { color })}
                   onPress={() => applySelectedHighlight(color)}
                   style={[styles.highlightSwatch, { backgroundColor: color, borderColor: theme.border }]}
                 />
@@ -536,16 +551,16 @@ export default function EntityInput({
                   onPress={removeSelectedHighlight}
                   style={styles.highlightAction}
                 >
-                  <AppText bold style={{ color: theme.danger }}>REMOVE</AppText>
+                  <AppText bold style={{ color: theme.danger }}>{t('editor.remove')}</AppText>
                 </Pressable>
               ) : null}
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Close highlight colors"
+                accessibilityLabel={t('editor.closeColors')}
                 onPress={() => setShowHighlightPalette(false)}
                 style={styles.highlightAction}
               >
-                <AppText muted>DONE</AppText>
+                <AppText muted>{t('common.done')}</AppText>
               </Pressable>
             </>
           )}
@@ -560,13 +575,14 @@ export function EntityMarkerDock({
 }: {
   onSelect: (marker: '#' | '@' | '&') => void;
 }) {
+  const { t } = useLocale();
   const { theme } = useTheme();
   return (
     <View style={[styles.markerDock, { backgroundColor: theme.surface, borderTopColor: theme.border }]}>
       {([
-        { marker: '#', label: 'TAG', accessibilityLabel: 'Insert tag marker' },
-        { marker: '@', label: 'PERSON', accessibilityLabel: 'Insert person marker' },
-        { marker: '&', label: 'PLACE', accessibilityLabel: 'Insert place marker' },
+        { marker: '#', label: t('editor.tag'), accessibilityLabel: t('editor.insertTag') },
+        { marker: '@', label: t('editor.person'), accessibilityLabel: t('editor.insertPerson') },
+        { marker: '&', label: t('editor.place'), accessibilityLabel: t('editor.insertPlace') },
       ] as const).map(item => (
         <Pressable
           key={item.marker}
@@ -597,8 +613,8 @@ const styles = StyleSheet.create({
   highlightMirror: {
     position: 'absolute',
     top: 0,
-    left: 0,
-    right: 0,
+    start: 0,
+    end: 0,
     paddingHorizontal: 12,
     paddingVertical: 10,
     minHeight: 280,
@@ -617,14 +633,14 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
   },
-  searchInput: { paddingLeft: 38 },
-  searchIcon: { position: 'absolute', left: 12, top: 14 },
-  floatingSearchIcon: { left: 0, top: 18 },
+  searchInput: { paddingStart: 38 },
+  searchIcon: { position: 'absolute', start: 12, top: 14 },
+  floatingSearchIcon: { start: 0, top: 18 },
   floatingSearchInput: {
     minHeight: 52,
     borderWidth: 0,
     borderRadius: 0,
-    paddingLeft: 26,
+    paddingStart: 26,
     paddingVertical: 0,
     backgroundColor: 'transparent',
   },
@@ -636,15 +652,15 @@ const styles = StyleSheet.create({
   caretMirror: {
     position: 'absolute',
     top: 10,
-    left: 12,
-    right: 12,
+    start: 12,
+    end: 12,
     fontSize: 14,
     lineHeight: 20,
     opacity: 0,
   },
   caretWidthMirror: {
     position: 'absolute',
-    left: -10000,
+    start: -10000,
     top: 0,
     fontSize: 14,
     lineHeight: 20,
@@ -707,8 +723,7 @@ const styles = StyleSheet.create({
   markerLabel: { fontSize: 9, letterSpacing: 0.5 },
   suggestions: {
     position: 'absolute',
-    left: 0,
-    right: 0,
+
     zIndex: 10,
     elevation: 10,
     borderWidth: 1,

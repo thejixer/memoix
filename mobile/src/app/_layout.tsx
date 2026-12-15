@@ -1,6 +1,7 @@
-import { Stack } from 'expo-router';
+import { LocaleProvider, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { MemoixProvider } from '../MemoixProvider';
+import { useLocale } from '../locale';
 import { useTheme } from '../theme';
 
 export default function RootLayout() {
@@ -13,8 +14,9 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { theme } = useTheme();
+  const { direction } = useLocale();
   return (
-    <>
+    <LocaleProvider direction={direction}>
       <StatusBar style={theme.statusBar} />
       <Stack
         screenOptions={{
@@ -27,6 +29,6 @@ function RootNavigator() {
         <Stack.Screen name="person-editor" options={{ presentation: 'modal' }} />
         <Stack.Screen name="tag-editor" options={{ presentation: 'modal' }} />
       </Stack>
-    </>
+    </LocaleProvider>
   );
 }

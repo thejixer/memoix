@@ -1,3 +1,4 @@
+import { errorMessage, timestampOptions, useLocale } from '../locale';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
@@ -41,24 +42,14 @@ const emptyStats: GapStats = {
 	maximum: 0,
 };
 
-function dateLabel(value: string) {
-	return new Date(value).toLocaleString([], {
-		month: 'short',
-		day: 'numeric',
-		year: 'numeric',
-		hour: '2-digit',
-		minute: '2-digit',
-	});
-}
-
-function days(value: number) {
-	if (value < 1) return `${(value * 24).toFixed(2)} h`;
-	return `${value.toFixed(2)} d`;
-}
-
 export default function MemoriesScreen({
 	onEdit,
 }: Props) {
+	const { direction, formatDate, formatNumber, t } = useLocale();
+	const formatYear = (year: number) => formatNumber(year, { useGrouping: false });
+	const days = (value: number) => t(value < 1 ? 'timeline.hours' : 'timeline.days', {
+		value: formatNumber(value < 1 ? value * 24 : value, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+	});
 	const { theme, weekStartsOn } = useTheme();
 	const [tab, setTab] = useState<'memories' | 'analytics'>('memories');
 	const [query, setQuery] = useState('');
@@ -79,7 +70,7 @@ export default function MemoriesScreen({
 	>([]);
 	const [loading, setLoading] = useState(true);
 	const [analyticsLoading, setAnalyticsLoading] = useState(false);
-	const [failure, setFailure] = useState<string | null>(null);
+	const [failure, setFailure] = useState<Error | null>(null);
 	const [loadingMore, setLoadingMore] = useState(false);
 	const loadMoreLock = useRef(false);
 	const requestGeneration = useRef(0);
@@ -113,7 +104,7 @@ export default function MemoriesScreen({
 					})
 					.catch(error => {
 						if (active) {
-							setFailure(error instanceof Error ? error.message : String(error));
+							setFailure(error instanceof Error ? error : new Error(String(error)));
 						}
 					})
 					.finally(() => {
@@ -140,7 +131,7 @@ export default function MemoriesScreen({
 				})
 				.catch(error => {
 					if (active) {
-						setFailure(error instanceof Error ? error.message : String(error));
+						setFailure(error instanceof Error ? error : new Error(String(error)));
 					}
 				});
 			return () => {
@@ -163,7 +154,7 @@ export default function MemoriesScreen({
 					})
 					.catch(error => {
 						if (active) {
-							setFailure(error instanceof Error ? error.message : String(error));
+							setFailure(error instanceof Error ? error : new Error(String(error)));
 						}
 					})
 					.finally(() => {
@@ -207,7 +198,7 @@ export default function MemoriesScreen({
 				})
 				.catch(error => {
 					if (requestGeneration.current === generation) {
-						setFailure(error instanceof Error ? error.message : String(error));
+						setFailure(error instanceof Error ? error : new Error(String(error)));
 					}
 				})
 				.finally(() => {
@@ -229,13 +220,13 @@ export default function MemoriesScreen({
 			<Page style={styles.page} onScroll={onScroll}>
 				<View style={styles.titleRow}>
 					<AppText bold accent style={styles.title}>
-						MEMORIES
+						{t('timeline.title')}
 					</AppText>
 					<View style={styles.dateRow}>
 						<View style={styles.dateFilters}>
 							<DateFilterField
 								weekStartsOn={weekStartsOn}
-								label="SINCE"
+								label={t('common.since')}
 								value={since}
 								onChange={setSince}
 								compact
@@ -245,7 +236,7 @@ export default function MemoriesScreen({
 							/>
 							<DateFilterField
 								weekStartsOn={weekStartsOn}
-								label="UNTIL"
+								label={t('common.until')}
 								value={until}
 								onChange={setUntil}
 								compact
@@ -264,7 +255,7 @@ export default function MemoriesScreen({
 				<View style={styles.filterRow}>
 					<View style={styles.search}>
 						<EntityInput
-							label="Filter by"
+							label={t('timeline.filterBy')}
 							floatingLabel
 							value={query}
 							onChangeText={setQuery}
@@ -272,7 +263,7 @@ export default function MemoriesScreen({
 						/>
 					</View>
 					<Button
-						title="CLEAR"
+						title={t('common.clear')}
 						secondary
 						onPress={() => {
 							setQuery('');
@@ -302,32 +293,26 @@ export default function MemoriesScreen({
 						<View style={styles.birthdayTextGroup}>
 							{upcomingBirthdays.map(({ person, date }) => (
 								<AppText key={person.id} style={styles.birthdayItem}>
-									<AppText bold>
-										{person.fullName.trim() || `@${person.mentionKey}`}
-									</AppText>
-									{' has birthday on '}
-									<AppText bold accent>
-										{date.toLocaleDateString([], {
-											month: 'short',
-											day: 'numeric',
-										})}
-									</AppText>
+									{t('timeline.birthday', {
+										person: person.fullName.trim() || `@${person.mentionKey}`,
+										date: formatDate(date, { month: 'short', day: 'numeric' }),
+									})}
 								</AppText>
 							))}
 						</View>
 					</View>
 				)}
 
-				<TabBar items={['memories', 'analytics'] as const} selected={tab} onSelect={setTab} swipeEnabled />
+				<TabBar items={['memories', 'analytics'] as const} labels={{ memories: t('tabs.memories'), analytics: t('tabs.analytics') }} selected={tab} onSelect={setTab} swipeEnabled />
 				{tab === 'memories' ? (
 					<View style={styles.list}>
 						{failure ? (
-							<Card><AppText muted>{failure}</AppText></Card>
+							<Card><AppText muted>{errorMessage(failure, t)}</AppText></Card>
 						) : memories.length === 0 && loading ? (
-							<Card><AppText muted>Loading memories…</AppText></Card>
+							<Card><AppText muted>{t('timeline.loading')}</AppText></Card>
 						) : totalMemories === 0 ? (
 							<Card>
-								<AppText muted>No memories match these filters.</AppText>
+								<AppText muted>{t('timeline.noMatches')}</AppText>
 							</Card>
 						) : (
 							memories.map(memory => (
@@ -336,67 +321,66 @@ export default function MemoriesScreen({
 								</Pressable>
 							))
 						)}
-						{loadingMore ? <AppText muted>Loading more…</AppText> : null}
+						{loadingMore ? <AppText muted>{t('common.loadingMore')}</AppText> : null}
 					</View>
 				) : (
 					<View style={styles.analytics}>
-						{failure ? <Card><AppText>{failure}</AppText></Card> : null}
-						{analyticsLoading ? <AppText muted>Updating analytics…</AppText> : null}
+						{failure ? <Card><AppText>{errorMessage(failure, t)}</AppText></Card> : null}
+						{analyticsLoading ? <AppText muted>{t('timeline.updatingAnalytics')}</AppText> : null}
 						<Card>
 							<View style={styles.heatmapHeader}>
 								<AppText bold accent>
-									ACTIVITY
+									{t('timeline.activity')}
 								</AppText>
 								<View style={styles.yearNavigation}>
 									<Pressable
 										accessibilityRole="button"
-										accessibilityLabel={`Show ${heatmapYear - 1}`}
+										accessibilityLabel={t('timeline.showYear', { year: formatYear(heatmapYear - 1) })}
 										onPress={() => setHeatmapYear(year => year - 1)}
 										hitSlop={8}
 									>
 										<AppText accent style={styles.yearArrow}>
-											‹
+											{direction === 'rtl' ? '›' : '‹'}
 										</AppText>
 									</Pressable>
 									<Pressable
 										accessibilityRole="button"
-										accessibilityLabel={`Show next year after ${heatmapYear}`}
+										accessibilityLabel={t('timeline.showNextYear', { year: formatYear(heatmapYear) })}
 										onPress={() => setHeatmapYear(year => year + 1)}
 										hitSlop={8}
 									>
 										<AppText bold accent style={styles.yearLabel}>
-											{heatmapYear}
+											{formatYear(heatmapYear)}
 										</AppText>
 									</Pressable>
 									<Pressable
 										accessibilityRole="button"
-										accessibilityLabel={`Show ${heatmapYear + 1}`}
+										accessibilityLabel={t('timeline.showYear', { year: formatYear(heatmapYear + 1) })}
 										onPress={() => setHeatmapYear(year => year + 1)}
 										hitSlop={8}
 									>
 										<AppText accent style={styles.yearArrow}>
-											›
+											{direction === 'rtl' ? '‹' : '›'}
 										</AppText>
 									</Pressable>
 								</View>
 							</View>
 							<ActivityHeatmap counts={activityCounts} year={heatmapYear} weekStartsOn={weekStartsOn} />
 							<AppText muted style={styles.hint}>
-								{stats.count} matching memories across your selected
-								filters.
+								{t(stats.count === 1 ? 'timeline.oneMatch' : 'timeline.matchCount', { count: stats.count })}
 							</AppText>
 						</Card>
 						<View style={styles.statsGrid}>
-							<KPICard label="TOTAL" value={String(stats.count)} />
-							<KPICard label="MEAN GAP" value={days(stats.mean)} />
-							<KPICard label="MEDIAN GAP" value={days(stats.median)} />
-							<KPICard label="STDV" value={days(stats.standardDeviation)} />
-							<KPICard label="MIN GAP" value={days(stats.minimum)} />
-							<KPICard label="MAX GAP" value={days(stats.maximum)} />
+							<KPICard label={t('common.total')} value={formatNumber(stats.count)} />
+							<KPICard label={t('timeline.meanGap')} value={days(stats.mean)} />
+							<KPICard label={t('timeline.medianGap')} value={days(stats.median)} />
+							<KPICard label={t('common.standardDeviation')} value={days(stats.standardDeviation)} />
+							<KPICard label={t('timeline.minGap')} value={days(stats.minimum)} />
+							<KPICard label={t('timeline.maxGap')} value={days(stats.maximum)} />
 						</View>
 						<View style={styles.statsGrid}>
-							<KPICard label="FIRST MEMORY" value={stats.firstDate ? dateLabel(stats.firstDate) : '—'} />
-							<KPICard label="LAST MEMORY" value={stats.lastDate ? dateLabel(stats.lastDate) : '—'} />
+							<KPICard label={t('timeline.firstMemory')} value={stats.firstDate ? formatDate(new Date(stats.firstDate), timestampOptions) : '—'} />
+							<KPICard label={t('timeline.lastMemory')} value={stats.lastDate ? formatDate(new Date(stats.lastDate), timestampOptions) : '—'} />
 						</View>
 					</View>
 				)}

@@ -1,3 +1,4 @@
+import { errorMessage, useLocale } from '../locale';
 import { useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AppText, BackButton, Card, Page } from '../components/ui';
@@ -6,11 +7,12 @@ import { getMemoryById } from '../database';
 import { Memory } from '../domain';
 
 export default function MemoryEditorRoute() {
+  const { t } = useLocale();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const router = useRouter();
   const [memory, setMemory] = useState<Memory | null>(null);
   const [loading, setLoading] = useState(Boolean(id));
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<Error | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -20,7 +22,7 @@ export default function MemoryEditorRoute() {
         if (active) setMemory(result);
       })
       .catch(error => {
-        if (active) setFailure(error instanceof Error ? error.message : String(error));
+        if (active) setFailure(error instanceof Error ? error : new Error(String(error)));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -31,13 +33,13 @@ export default function MemoryEditorRoute() {
   }, [id]);
 
   if (loading) {
-    return <Page><AppText muted>Loading memory…</AppText></Page>;
+    return <Page><AppText muted>{t('memory.loading')}</AppText></Page>;
   }
   if (failure) {
     return (
       <Page>
         <BackButton onPress={() => router.back()} />
-        <Card><AppText>{failure}</AppText></Card>
+        <Card><AppText>{errorMessage(failure, t)}</AppText></Card>
       </Page>
     );
   }
@@ -45,7 +47,7 @@ export default function MemoryEditorRoute() {
     return (
       <Page>
         <BackButton onPress={() => router.back()} />
-        <AppText bold accent>MEMORY NOT FOUND</AppText>
+        <AppText bold accent>{t('memory.notFound')}</AppText>
       </Page>
     );
   }

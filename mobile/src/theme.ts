@@ -59,8 +59,8 @@ export const themes = {
 } as const;
 
 export type ThemePalette = (typeof themes)[ThemeName] & {
-  font: string;
-  fontBold: string;
+  font: string | undefined;
+  fontBold: string | undefined;
 };
 
 export type ThemeContextValue = {

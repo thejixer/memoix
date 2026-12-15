@@ -13,8 +13,9 @@ The documented product in this repository is an Expo mobile app in [`mobile/`](.
 - **Memory analytics:** View activity by calendar date and statistics for the intervals between entries, including mean, median, and standard deviation.
 - **Expense analytics:** View daily expense totals for a date range, inspect expenses on a selected day, and compare totals for tag and person combinations.
 - **Preferences:** Choose from four built-in themes, set the first day of the week, and manage the highlight color palette. The week-start setting controls calendar pickers, the memory activity heatmap, and the default week shown in expense analytics. Highlight colors are shared across memories; removing a color does not alter existing highlights.
+- **Language:** English is the default. Choose **فارسی** under **Settings → Preferences → Language** to switch in place to Persian with a right-to-left layout on Android and iOS. Dates and the in-app date picker use the Gregorian calendar. Persian mode displays Persian digits, and expense entry accepts Persian and Latin digits. Android and iOS system controls such as the keyboard and share sheet follow the system language.
 - **App lock:** On supported iOS and Android devices, require device authentication to open Memoix. After successful authentication, switching away and returning within two minutes does not require another prompt; Memoix never locks just because two minutes passed while it stayed open. Returning after two minutes requires authentication. Memoix cannot distinguish a phone screen lock from other backgrounding, so locking the phone does not immediately end the window. The device passcode can be used as a fallback. Enabling app lock also enables the platform's screen privacy protection.
-- **Backup and restore:** Export a ZIP backup containing the SQLite database and avatar images. Restore accepts a validated Memoix database file or ZIP backup and replaces the current database and avatar files on the device.
+- **Backup and restore:** Export a ZIP backup containing the SQLite database and avatar images. Restore accepts a validated Memoix database file or ZIP backup and replaces the current database and avatar files on the device. The saved app language takes effect after restore. A backup without a supported language preference opens in English.
 
 ## Data and privacy
 
@@ -53,6 +54,10 @@ npm run lint
 ```
 
 The Android GitHub Actions workflow runs typecheck and lint, then builds a release APK when manually dispatched or when matching changes are pushed to the `mobile` or `mobile-app` branches. It installs dependencies, generates the Android project with Expo prebuild, and runs Gradle.
+
+### Add a translation
+
+Add a JSON catalog in `mobile/src/locales/` using `en.json` as the key and placeholder reference. Register the catalog, locale identifier, display name, and reading direction in `mobile/src/locale.ts`. Missing translations fall back to English.
 
 ## Project layout
 

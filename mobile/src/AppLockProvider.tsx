@@ -1,3 +1,4 @@
+import { errorMessage, LocalizedError, useLocale } from './locale';
 import {
   createContext,
   ReactNode,
@@ -59,13 +60,14 @@ async function disablePrivacyProtection() {
 }
 
 export function AppLockProvider({ children }: { children: ReactNode }) {
+  const { t } = useLocale();
   const [ready, setReady] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [locked, setLocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [deviceAuthenticationAvailable, setDeviceAuthenticationAvailable] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [initializationError, setInitializationError] = useState<string | null>(null);
+  const [initializationError, setInitializationError] = useState<Error | null>(null);
   const enabledRef = useRef(false);
   const busyRef = useRef(false);
   const autoPromptedRef = useRef(false);
@@ -106,9 +108,7 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
       setInitializationError(null);
       setReady(true);
     } catch (error) {
-      setInitializationError(
-        error instanceof Error ? error.message : 'Could not load the app lock setting.',
-      );
+      setInitializationError(error instanceof Error ? error : new LocalizedError('lock.loadFailed'));
       setLocked(true);
       setReady(true);
     }
@@ -126,9 +126,9 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
     setAuthErrorState(null);
     try {
       const result = await LocalAuthentication.authenticateAsync({
-        promptMessage: 'Unlock Memoix',
+        promptMessage: t('lock.prompt'),
         disableDeviceFallback: false,
-        fallbackLabel: 'Use device passcode',
+        fallbackLabel: t('lock.usePasscode'),
         ...(Platform.OS === 'android' ? { biometricsSecurityLevel: 'strong' as const } : {}),
       });
       if (result.success) {
@@ -136,20 +136,20 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
         return true;
       }
       const message = result.error === 'user_cancel'
-        ? 'Authentication cancelled. Memoix remains locked.'
+        ? t('lock.cancelledLocked')
         : result.error === 'lockout'
-          ? 'Authentication is temporarily locked by the device. Try the device passcode or wait and retry.'
-          : 'Authentication failed. Memoix remains locked.';
+          ? t('lock.temporarilyLocked')
+          : t('lock.failedLocked');
       setAuthErrorState(message);
       return false;
     } catch (error) {
-      setAuthErrorState(error instanceof Error ? error.message : 'Authentication failed.');
+      setAuthErrorState(error instanceof Error ? error.message : t('lock.failed'));
       return false;
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
-  }, [recordSuccessfulAuthentication, setAuthErrorState]);
+  }, [recordSuccessfulAuthentication, setAuthErrorState, t]);
 
   const unlock = useCallback(async () => {
     if (await promptForAuthentication()) {
@@ -159,7 +159,7 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
   }, [promptForAuthentication, setAuthErrorState]);
 
   useEffect(() => {
-    if (ready && enabled && locked && !initializationError && !autoPromptedRef.current) {
+    if (ready && enabled && locked && initializationError === null && !autoPromptedRef.current) {
       autoPromptedRef.current = true;
       void unlock();
     }
@@ -189,10 +189,10 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
     const available = await checkDeviceAuthentication();
     setDeviceAuthenticationAvailable(available);
     if (!available) {
-      throw new Error('Set up Face ID, fingerprint, or another biometric in your device settings first.');
+      throw new Error(t('lock.setupFirst'));
     }
     if (!(await promptForAuthentication())) {
-      throw new Error(authErrorRef.current ?? 'Authentication was cancelled.');
+      throw new Error(authErrorRef.current ?? t('lock.cancelled'));
     }
 
     await enablePrivacyProtection();
@@ -205,11 +205,11 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
     setEnabledState(true);
     setLocked(false);
     setAuthErrorState(null);
-  }, [promptForAuthentication, setAuthErrorState, setEnabledState]);
+  }, [promptForAuthentication, setAuthErrorState, setEnabledState, t]);
 
   const disable = useCallback(async () => {
     if (!(await promptForAuthentication())) {
-      throw new Error(authErrorRef.current ?? 'Authentication was cancelled.');
+      throw new Error(authErrorRef.current ?? t('lock.cancelled'));
     }
 
     await disablePrivacyProtection();
@@ -223,20 +223,20 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
     authenticatedAtRef.current = null;
     setLocked(false);
     setAuthErrorState(null);
-  }, [promptForAuthentication, setAuthErrorState, setEnabledState]);
+  }, [promptForAuthentication, setAuthErrorState, setEnabledState, t]);
 
   if (!ready) {
     return <AppLockGate mode="loading" />;
   }
 
-  if (locked || initializationError) {
+  if (locked || initializationError !== null) {
     return (
       <AppLockGate
-        mode={initializationError ? 'error' : 'locked'}
+        mode={initializationError !== null ? 'error' : 'locked'}
         busy={busy}
-        error={initializationError ?? authError}
+        error={initializationError ? errorMessage(initializationError, t) : authError}
         onUnlock={() => {
-          if (initializationError) {
+          if (initializationError !== null) {
             setReady(false);
             void initialize();
           } else {

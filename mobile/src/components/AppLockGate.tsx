@@ -1,3 +1,4 @@
+import { useLocale } from '../locale';
 import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
 import { AppText, Button } from './ui';
 import { useTheme } from '../theme';
@@ -13,6 +14,7 @@ export default function AppLockGate({
   error?: string | null;
   onUnlock?: () => void;
 }) {
+  const { direction, t } = useLocale();
   const { theme } = useTheme();
   const isLoading = mode === 'loading';
 
@@ -26,11 +28,11 @@ export default function AppLockGate({
             style={styles.mark}
           />
         </View>
-        <Text style={[styles.wordmark, { color: theme.white }]}>
+        <Text style={[styles.wordmark, { color: theme.white, direction: 'ltr', writingDirection: 'ltr' }]}>
           memo<Text style={{ color: theme.green }}>ix</Text>
         </Text>
-        <Text style={[styles.tagline, { color: theme.muted }]}>
-          CHERISH EVERY MOMENT
+        <Text style={[styles.tagline, { color: theme.muted, writingDirection: direction }, direction === 'rtl' && { letterSpacing: 0 }]}>
+          {t('common.tagline')}
         </Text>
       </View>
 
@@ -38,21 +40,21 @@ export default function AppLockGate({
         {isLoading ? (
           <>
             <ActivityIndicator color={theme.green} />
-            <AppText accent>SECURING YOUR MEMORIES…</AppText>
+            <AppText accent>{t('lock.securing')}</AppText>
           </>
         ) : (
           <>
             <AppText bold accent style={styles.lockedTitle}>
-              {mode === 'error' ? 'PRIVACY LOCK' : 'MEMOIX IS LOCKED'}
+              {mode === 'error' ? t('lock.privacy') : t('lock.locked')}
             </AppText>
             <AppText muted style={styles.message}>
               {mode === 'error'
-                ? 'Memoix could not verify its app-lock settings. Retry to keep your data protected.'
-                : 'Authenticate with your device to continue.'}
+                ? t('lock.verifyFailed')
+                : t('lock.authenticate')}
             </AppText>
             {error ? <AppText style={[styles.error, { color: theme.danger }]}>{error}</AppText> : null}
             <Button
-              title={busy ? 'PLEASE WAIT…' : mode === 'error' ? 'RETRY' : 'UNLOCK MEMOIX'}
+              title={busy ? t('common.wait') : mode === 'error' ? t('common.retry') : t('lock.unlock')}
               onPress={onUnlock ?? (() => undefined)}
               disabled={busy}
             />

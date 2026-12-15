@@ -1,3 +1,4 @@
+import { errorMessage, useLocale } from '../locale';
 import { useCallback, useRef, useState } from 'react';
 import {
 	Image,
@@ -26,6 +27,7 @@ export default function PeopleScreen({
 	onOpenPerson: (person: Person | null) => void;
 	onOpenTag: (tag: Tag | null) => void;
 }) {
+  const { t } = useLocale();
 	const { theme } = useTheme();
 	const [tab, setTab] = useState<'persons' | 'tags'>('persons');
 	const [personQuery, setPersonQuery] = useState('');
@@ -35,7 +37,7 @@ export default function PeopleScreen({
 	const [totalItems, setTotalItems] = useState(0);
 	const [loading, setLoading] = useState(true);
 	const [loadingMore, setLoadingMore] = useState(false);
-	const [failure, setFailure] = useState<string | null>(null);
+	const [failure, setFailure] = useState<Error | null>(null);
 	const loadMoreLock = useRef(false);
 	const requestGeneration = useRef(0);
 
@@ -65,7 +67,7 @@ export default function PeopleScreen({
 				request
 					.catch(error => {
 						if (active) {
-							setFailure(error instanceof Error ? error.message : String(error));
+							setFailure(error instanceof Error ? error : new Error(String(error)));
 						}
 					})
 					.finally(() => {
@@ -114,7 +116,7 @@ export default function PeopleScreen({
 			request
 				.catch(error => {
 					if (requestGeneration.current === generation) {
-						setFailure(error instanceof Error ? error.message : String(error));
+						setFailure(error instanceof Error ? error : new Error(String(error)));
 					}
 				})
 				.finally(() => {
@@ -130,24 +132,24 @@ export default function PeopleScreen({
 		<Page onScroll={onScroll}>
 			<View style={styles.header}>
 				<AppText bold accent style={styles.title}>
-					PEOPLE &amp; TAGS
+					{t('people.title')}
 				</AppText>
 			</View>
-			<TabBar items={['persons', 'tags'] as const} selected={tab} onSelect={setTab} swipeEnabled />
-			{failure ? <Card><AppText>{failure}</AppText></Card> : null}
+			<TabBar items={['persons', 'tags'] as const} labels={{ persons: t('tabs.people'), tags: t('tabs.tags') }} selected={tab} onSelect={setTab} swipeEnabled />
+			{failure ? <Card><AppText>{errorMessage(failure, t)}</AppText></Card> : null}
 			{tab === 'persons' ? (
 				<>
 					<View style={styles.sectionHeader}>
 						<View style={styles.searchField}>
 							<FloatingTextField
-								label="Find a person"
+								label={t('people.findPerson')}
 								value={personQuery}
 								onChangeText={setPersonQuery}
 								icon={<SearchIcon />}
 							/>
 						</View>
 						<Button
-							title="+ ADD"
+							title={t('common.add')}
 							onPress={() => onOpenPerson(null)}
 							style={styles.addButton}
 						/>
@@ -185,7 +187,7 @@ export default function PeopleScreen({
 										) : null}
 										<AppText muted>
 											@{person.mentionKey}
-											{person.fullName.trim() ? '' : ' · handle'}
+											{person.fullName.trim() ? '' : ` · ${t('person.handleSuffix')}`}
 										</AppText>
 										{person.description ? (
 											<AppText muted numberOfLines={1}>
@@ -201,8 +203,8 @@ export default function PeopleScreen({
 						<Card>
 							<AppText muted>
 								{loading
-									? 'Loading people…'
-									: 'No persons yet. Add one or mention someone in a memory.'}
+									? t('people.loading')
+									: t('people.empty')}
 							</AppText>
 						</Card>
 					)}
@@ -212,14 +214,14 @@ export default function PeopleScreen({
 					<View style={styles.sectionHeader}>
 						<View style={styles.searchField}>
 							<FloatingTextField
-								label="Find a tag"
+								label={t('people.findTag')}
 								value={tagQuery}
 								onChangeText={setTagQuery}
 								icon={<SearchIcon />}
 							/>
 						</View>
 						<Button
-							title="+ ADD"
+							title={t('common.add')}
 							onPress={() => onOpenTag(null)}
 							style={styles.addButton}
 						/>
@@ -244,14 +246,14 @@ export default function PeopleScreen({
 						<Card>
 							<AppText muted>
 								{loading
-									? 'Loading tags…'
-									: 'No tags yet. Add one or use #tag in a memory.'}
+									? t('people.loadingTags')
+									: t('people.noTags')}
 							</AppText>
 						</Card>
 					)}
 				</>
 			)}
-			{loadingMore ? <AppText muted>Loading more…</AppText> : null}
+			{loadingMore ? <AppText muted>{t('common.loadingMore')}</AppText> : null}
 		</Page>
 	);
 }

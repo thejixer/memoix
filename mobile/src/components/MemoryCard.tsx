@@ -1,21 +1,14 @@
 import { StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Memory } from '../domain';
+import { textDirection, timestampOptions, useLocale } from '../locale';
 import { useTheme } from '../theme';
 import HighlightedText from './HighlightedText';
 import { AppText, Card } from './ui';
 
-function dateLabel(value: string) {
-  return new Date(value).toLocaleString([], {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
 export default function MemoryCard({ memory }: { memory: Memory }) {
+  const { direction, formatDate, formatNumber } = useLocale();
+  const contentDirection = textDirection(memory.content, direction);
   const { theme, highlightsEnabled } = useTheme();
   const hasEntities =
     memory.tags.length > 0 || memory.people.length > 0 || memory.places.length > 0;
@@ -28,7 +21,7 @@ export default function MemoryCard({ memory }: { memory: Memory }) {
             accessibilityElementsHidden
             importantForAccessibility="no"
             pointerEvents="none"
-            style={styles.expenseRibbon}
+            style={[styles.expenseRibbon, direction === 'rtl' && { transform: [{ scaleX: -1 }] }]}
             width={26}
             height={26}
             viewBox="0 0 26 26"
@@ -45,16 +38,16 @@ export default function MemoryCard({ memory }: { memory: Memory }) {
               fill={`url(#expenseRibbonGradient${memory.id})`}
             />
           </Svg>
-          <AppText>
+          <AppText contentDirection={contentDirection}>
             <AppText bold style={{ color: theme.green }}>
-              {memory.amount?.toLocaleString() ?? ''}
+              {memory.amount === null ? '' : formatNumber(memory.amount)}
             </AppText>
             {' - '}
             <HighlightedText text={memory.content} highlights={highlightsEnabled ? memory.highlights : []} />
           </AppText>
         </>
       ) : (
-        <AppText>
+        <AppText contentDirection={contentDirection}>
           <HighlightedText text={memory.content} highlights={highlightsEnabled ? memory.highlights : []} />
         </AppText>
       )}
@@ -95,14 +88,14 @@ export default function MemoryCard({ memory }: { memory: Memory }) {
         </View>
       )}
 
-      <AppText muted style={styles.date}>{dateLabel(memory.occurredAt)}</AppText>
+      <AppText muted style={styles.date}>{formatDate(new Date(memory.occurredAt), timestampOptions)}</AppText>
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
   memoryCard: { gap: 10, position: 'relative', overflow: 'hidden' },
-  expenseRibbon: { position: 'absolute', top: 0, left: 0 },
+  expenseRibbon: { position: 'absolute', top: 0, start: 0 },
   date: { fontSize: 10 },
   entityRow: {
     flexDirection: 'row',

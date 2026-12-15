@@ -1,3 +1,4 @@
+import { useLocale } from '../locale';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
@@ -14,6 +15,7 @@ export function DailyLineChart({
   selectedDate: string | null;
   onSelect: (date: string) => void;
 }) {
+  const { formatDate, formatNumber, t } = useLocale();
   const { theme } = useTheme();
   const { width: screenWidth } = useWindowDimensions();
   const width = Math.max(280, screenWidth - 64);
@@ -37,9 +39,9 @@ export function DailyLineChart({
 
   return (
     <Card>
-      <AppText bold accent>DAILY EXPENSES</AppText>
-      <AppText muted style={styles.chartHint}>Tap a day to inspect its expenses.</AppText>
-      <View>
+      <AppText bold accent>{t('expenses.daily')}</AppText>
+      <AppText muted style={styles.chartHint}>{t('expenses.tapDay')}</AppText>
+      <View style={styles.linePlot}>
         <Svg width={width} height={height}>
           <Line
             x1={padding.left}
@@ -81,7 +83,7 @@ export function DailyLineChart({
               fontSize={9}
               textAnchor="middle"
             >
-              {point.date.slice(5)}
+              {formatDate(new Date(`${point.date}T12:00:00`), { month: 'numeric', day: 'numeric' })}
             </SvgText>
           ))}
         </Svg>
@@ -90,11 +92,14 @@ export function DailyLineChart({
             <Pressable
               key={`touch-${point.date}`}
               accessibilityRole="button"
-              accessibilityLabel={`${point.date}: ${point.total}`}
+              accessibilityLabel={t('common.labelValue', {
+                label: formatDate(new Date(`${point.date}T12:00:00`)),
+                value: formatNumber(point.total, { maximumFractionDigits: 2 }),
+              })}
               onPress={() => onSelect(point.date)}
               style={{
                 position: 'absolute',
-                left: point.x - 12,
+                start: point.x - 12,
                 top: point.y - 14,
                 width: 24,
                 height: 28,
@@ -114,6 +119,7 @@ export function CompositeBarChart({
   title: string;
   data: CompositeTotal[];
 }) {
+  const { formatNumber, t } = useLocale();
   const { theme } = useTheme();
   const max = Math.max(1, ...data.map(item => item.total));
   const rows = useMemo(() => data.slice(0, 20), [data]);
@@ -135,17 +141,18 @@ export function CompositeBarChart({
                 ]}
               />
             </View>
-            <AppText muted style={styles.barValue}>{item.total.toLocaleString()}</AppText>
+            <AppText muted style={styles.barValue}>{formatNumber(item.total, { maximumFractionDigits: 2 })}</AppText>
           </View>
         ))
       ) : (
-        <AppText muted>No tagged expenses in this range.</AppText>
+        <AppText muted>{t('expenses.noTagged')}</AppText>
       )}
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
+  linePlot: { direction: 'ltr' },
   chartHint: { fontSize: 10 },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 28 },
   barLabel: { width: '34%', fontSize: 10 },
