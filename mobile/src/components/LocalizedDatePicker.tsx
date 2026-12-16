@@ -6,7 +6,6 @@ import { useTheme } from '../theme';
 type Props = {
   label: string;
   value: Date;
-  mode?: 'date' | 'time';
   weekStartsOn?: number;
   onCancel: () => void;
   onSelect: (date: Date) => void;
@@ -21,12 +20,11 @@ function withDate(value: Date, year: number, month: number, day: number) {
 export default function LocalizedDatePicker({
   label,
   value,
-  mode = 'date',
   weekStartsOn = 0,
   onCancel,
   onSelect,
 }: Props) {
-  const { direction, uses12HourTime, formatDate, formatNumber, t } = useLocale();
+  const { direction, formatDate, formatNumber, t } = useLocale();
   const { theme } = useTheme();
   const rtl = direction === 'rtl';
   const [selected, setSelected] = useState(value);
@@ -34,29 +32,11 @@ export default function LocalizedDatePicker({
   const [jumpOpen, setJumpOpen] = useState(false);
   const [jumpYear, setJumpYear] = useState(() => String(value.getFullYear()));
   const [jumpMonth, setJumpMonth] = useState(value.getMonth());
-  const [hour, setHour] = useState(() => String(
-    uses12HourTime ? (value.getHours() % 12 || 12) : value.getHours(),
-  ).padStart(2, '0'));
-  const [minute, setMinute] = useState(() => String(value.getMinutes()).padStart(2, '0'));
-  const [afternoon, setAfternoon] = useState(value.getHours() >= 12);
   const year = month.getFullYear();
   const monthIndex = month.getMonth();
   const weekdayOffset = (month.getDay() - weekStartsOn + 7) % 7;
   const monthDays = withDate(month, year, monthIndex + 1, 0).getDate();
   const validJumpYear = /^\d{1,4}$/.test(jumpYear) && Number(jumpYear) > 0;
-  const validTime = hour !== '' && minute !== '' && Number(minute) < 60 &&
-    (uses12HourTime ? Number(hour) >= 1 && Number(hour) <= 12 : Number(hour) < 24);
-
-  function save() {
-    if (mode === 'date') {
-      onSelect(selected);
-    } else if (validTime) {
-      const next = new Date(value);
-      const hours = uses12HourTime ? Number(hour) % 12 + (afternoon ? 12 : 0) : Number(hour);
-      next.setHours(hours, Number(minute));
-      onSelect(next);
-    }
-  }
 
   return (
     <Modal transparent animationType="fade" onRequestClose={jumpOpen ? () => setJumpOpen(false) : onCancel} supportedOrientations={['portrait']}>
@@ -64,25 +44,9 @@ export default function LocalizedDatePicker({
         <View accessibilityViewIsModal style={[styles.panel, { direction, backgroundColor: theme.surface, borderColor: theme.border }]}>
           <ScrollView keyboardShouldPersistTaps="handled" bounces={false} contentContainerStyle={styles.content}>
             <Text accessibilityRole="header" style={[styles.heading, { color: theme.white, writingDirection: direction, textAlign: 'left' }]}>{label}</Text>
-            {mode === 'time' ? (
+            {jumpOpen ? (
               <>
-                <View style={styles.row}>
-                  <PickerInput label={t('picker.hour')} value={hour} maxLength={2} onChange={setHour} />
-                  <PickerInput label={t('picker.minute')} value={minute} maxLength={2} onChange={setMinute} />
-                </View>
-                {uses12HourTime && (
-                  <View style={styles.row}>
-                    <PickerButton title={t('picker.am')} selected={!afternoon} onPress={() => setAfternoon(false)} />
-                    <PickerButton title={t('picker.pm')} selected={afternoon} onPress={() => setAfternoon(true)} />
-                  </View>
-                )}
-                {!validTime && (
-                  <Text accessibilityLiveRegion="polite" style={{ color: theme.danger }}>{t('picker.invalidTime')}</Text>
-                )}
-              </>
-            ) : jumpOpen ? (
-              <>
-                <PickerInput label={t('picker.year')} value={jumpYear} maxLength={4} onChange={setJumpYear} />
+                <YearInput label={t('picker.year')} value={jumpYear} onChange={setJumpYear} />
                 {!validJumpYear && (
                   <Text accessibilityLiveRegion="polite" style={{ color: theme.danger }}>{t('picker.invalidYear')}</Text>
                 )}
@@ -152,7 +116,7 @@ export default function LocalizedDatePicker({
             {!jumpOpen && (
               <View style={styles.actions}>
                 <PickerButton title={t('common.cancel')} onPress={onCancel} />
-                <PickerButton title={t('common.save')} disabled={mode === 'time' && !validTime} onPress={save} />
+                <PickerButton title={t('common.save')} onPress={() => onSelect(selected)} />
               </View>
             )}
           </ScrollView>
@@ -162,10 +126,9 @@ export default function LocalizedDatePicker({
   );
 }
 
-function PickerInput({ label, value, maxLength, onChange }: {
+function YearInput({ label, value, onChange }: {
   label: string;
   value: string;
-  maxLength: number;
   onChange: (value: string) => void;
 }) {
   const { direction, language } = useLocale();
@@ -176,7 +139,7 @@ function PickerInput({ label, value, maxLength, onChange }: {
       <TextInput
         accessibilityLabel={label}
         keyboardType="number-pad"
-        maxLength={maxLength}
+        maxLength={4}
         selectTextOnFocus
         value={displayAmount(value, language).replace(/[٬,]/g, '')}
         onChangeText={text => onChange(normalizeDigits(text).replace(/[^\d]/g, ''))}
@@ -217,7 +180,6 @@ const styles = StyleSheet.create({
   gridRow: { flexDirection: 'row' },
   dayCell: { flex: 1, minWidth: 0 },
   weekday: { textAlign: 'center', fontSize: 12 },
-  row: { flexDirection: 'row', gap: 8 },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
   monthGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   monthCell: { width: '33.33%' },

@@ -42,7 +42,6 @@ export function createLocale(language: Language) {
   return {
     language,
     direction,
-    uses12HourTime: new Intl.DateTimeFormat(locale, { hour: 'numeric' }).resolvedOptions().hour12 ?? false,
     t: (key: Message, values?: Values) => {
       const template = translations[key] ?? en[key];
       return template.replace(/\{(\w+)\}/g, (match, name: string) => {

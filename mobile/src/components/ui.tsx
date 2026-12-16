@@ -1,3 +1,4 @@
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { textDirection, useLocale } from '../locale';
 import { ReactNode, RefObject, useEffect, useState } from 'react';
 import {
@@ -442,6 +443,10 @@ export function DateField({
   const display = mode === 'time'
     ? formatDate(value, { hour: '2-digit', minute: '2-digit' })
     : formatDate(value, mode === 'datetime' ? { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' } : undefined);
+  const selectValue = (date: Date) => {
+    setOpen(false);
+    onChange(date);
+  };
 
   return (
     <View style={[styles.field, compact && styles.compactExpenseDateField]}>
@@ -458,16 +463,23 @@ export function DateField({
           </AppText>
         </Pressable>
       </FloatingFieldFrame>
-      {open && (
+      {open && (mode === 'time' ? (
+        <DateTimePicker
+          value={value}
+          mode="time"
+          display="default"
+          onDismiss={() => setOpen(false)}
+          onValueChange={(_event, date) => selectValue(date)}
+        />
+      ) : (
         <LocalizedDatePicker
           label={label}
           value={value}
-          mode={mode === 'datetime' ? 'date' : mode}
           weekStartsOn={weekStartsOn}
           onCancel={() => setOpen(false)}
-          onSelect={date => { setOpen(false); onChange(date); }}
+          onSelect={selectValue}
         />
-      )}
+      ))}
     </View>
   );
 }

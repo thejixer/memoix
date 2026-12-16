@@ -1,5 +1,15 @@
 # Memoix Changelog
 
+## [1.0.7] - 2026/12/16
+
+### FIX
+
+- Restore the native time picker in note and expense editors, including Android's clock-face selection. The dialog follows the device's time format and digits. Calendar date selection still follows the app language.
+
+### REFACTOR
+
+- Restore the native picker dependency and Expo plugin, remove the custom time picker and its translations, and document the picker behavior in the README.
+
 ## [1.0.6] - 2026/12/15
 
 ### ADD
