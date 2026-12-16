@@ -1,5 +1,11 @@
 # Memoix Changelog
 
+## [1.0.9] - 2026/12/16
+
+### REFACTOR
+
+- Move commit conventions and version and changelog instructions to `COMMIT.md`, with a reference from `AGENTS.md`.
+
 ## [1.0.8] - 2026/12/16
 
 ### ADD
