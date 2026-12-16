@@ -1,5 +1,6 @@
 import { ComponentRef, useMemo, useRef } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { calendarParts } from '../calendar';
 import { localDateKey } from '../domain';
 import { useLocale, weekdayDate } from '../locale';
 import { useTheme } from '../theme';
@@ -7,48 +8,36 @@ import { AppText } from './ui';
 
 export default function ActivityHeatmap({
   counts,
-  year,
+  range,
   weekStartsOn = 0,
 }: {
   counts: Record<string, number>;
-  year: number;
+  range: { start: Date; end: Date };
   weekStartsOn?: number;
 }) {
   const { theme } = useTheme();
-  const { direction, formatDate, t } = useLocale();
+  const { calendar, direction, formatDate, t } = useLocale();
   const chartRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
-  const { weeks } = useMemo(() => {
-    const start = new Date(year, 0, 1, 12);
-    const end = new Date(year, 11, 31, 12);
-    const gridStart = new Date(year, 0, 1 - ((start.getDay() - weekStartsOn + 7) % 7), 12);
-    const rangeDays =
-      (Date.UTC(end.getFullYear(), end.getMonth(), end.getDate()) -
-        Date.UTC(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate())) /
-      86_400_000 + 1;
-    const gridDays = Math.ceil(rangeDays / 7) * 7;
+  const weeks = useMemo(() => {
+    const { start, end } = range;
+    const cursor = new Date(start);
+    cursor.setDate(start.getDate() - ((start.getDay() - weekStartsOn + 7) % 7));
     const result: (Date | null)[][] = [];
-    for (let offset = 0; offset < gridDays; offset += 7) {
+    while (cursor <= end) {
       const week: (Date | null)[] = [];
       for (let day = 0; day < 7; day += 1) {
-        const dayOffset = offset + day;
-        const date = new Date(gridStart);
-        date.setDate(gridStart.getDate() + dayOffset);
-        week.push(date.getFullYear() === year ? date : null);
+        week.push(cursor >= start && cursor <= end ? new Date(cursor) : null);
+        cursor.setDate(cursor.getDate() + 1);
       }
       result.push(week);
     }
-    return { weeks: result };
-  }, [weekStartsOn, year]);
+    return result;
+  }, [weekStartsOn, range]);
 
   const max = Math.max(1, ...Object.values(counts));
-  const monthLabels = weeks.map((week, index) => {
-    const date = week.find((day): day is Date => day !== null);
-    if (!date) return '';
-    const month = date.getMonth();
-    const previousMonth = index > 0
-      ? weeks[index - 1].find((day): day is Date => day !== null)?.getMonth() ?? -1
-      : -1;
-    return month === previousMonth ? '' : formatDate(date, { month: 'short' });
+  const monthLabels = weeks.map(week => {
+    const start = week.find(date => date && calendarParts(calendar, date).day === 1);
+    return start ? formatDate(start, { month: 'short' }) : '';
   });
   const dayLabels = Array.from({ length: 7 }, (_, index) =>
     formatDate(weekdayDate((weekStartsOn + index) % 7), { weekday: 'narrow' }),

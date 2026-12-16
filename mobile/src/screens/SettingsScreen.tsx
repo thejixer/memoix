@@ -1,4 +1,5 @@
-import { errorMessage, Language, languages, Message, supportedLanguages, useLocale, weekdayDate } from '../locale';
+import { errorMessage, Direction, languages, Message, supportedLanguages, useLocale, weekdayDate } from '../locale';
+import { calendars } from '../calendar';
 import { useEffect, useState } from 'react';
 import {
 	Alert,
@@ -25,10 +26,9 @@ import { useAppLock } from '../AppLockProvider';
 import { createReadableColorChoices, DEFAULT_HIGHLIGHT_COLORS } from '../textHighlights';
 
 export default function SettingsScreen() {
-	const { direction, formatDate, language, reloadLanguage, setLanguage, t } = useLocale();
+	const { direction, formatDate, language, calendar, setCalendar, reloadLocale, setLanguage, t } = useLocale();
 	const weekDays = Array.from({ length: 7 }, (_, day) => formatDate(weekdayDate(day), { weekday: 'long' }));
 	const [busy, setBusy] = useState(false);
-	const [savingLanguage, setSavingLanguage] = useState(false);
 	const [weekStartMenuOpen, setWeekStartMenuOpen] = useState(false);
 	const [highlightPalette, setHighlightPalette] = useState<string[]>(DEFAULT_HIGHLIGHT_COLORS);
 	const [colorPickerOpen, setColorPickerOpen] = useState(false);
@@ -65,15 +65,15 @@ export default function SettingsScreen() {
 		}
 	};
 
-	const chooseLanguage = async (nextLanguage: Language) => {
-		if (savingLanguage || busy || language === nextLanguage) return;
-		setSavingLanguage(true);
+	const savePreference = async (save: () => Promise<void>, failure: Message) => {
+		if (busy) return;
+		setBusy(true);
 		try {
-			await setLanguage(nextLanguage);
+			await save();
 		} catch (error) {
-			Alert.alert(t('settings.languageSaveFailed'), errorMessage(error, t));
+			Alert.alert(t(failure), errorMessage(error, t));
 		} finally {
-			setSavingLanguage(false);
+			setBusy(false);
 		}
 	};
 
@@ -128,7 +128,7 @@ export default function SettingsScreen() {
 		try {
 			const restored = await restoreBackup();
 			if (restored) {
-				const { t: restoredText } = await reloadLanguage();
+				const { t: restoredText } = await reloadLocale();
 				setHighlightPalette(await getHighlightPalette());
 				Alert.alert(
 					restoredText('backup.restored'),
@@ -218,22 +218,33 @@ export default function SettingsScreen() {
 						<View style={[styles.preferenceDivider, { backgroundColor: theme.border }]} />
 						<View style={styles.preferenceRow}>
 							<AppText bold style={styles.preferenceLabel}>{t('settings.language')}</AppText>
-							<View style={styles.languageOptions}>
-								{supportedLanguages.map(option => {
-									const selected = option === language;
-									return (
-										<Pressable
-											key={option}
-											accessibilityRole="radio"
-											accessibilityState={{ selected, disabled: busy || savingLanguage }}
-											disabled={busy || savingLanguage}
-											onPress={() => void chooseLanguage(option)}
-											style={[styles.languageOption, { borderColor: selected ? theme.green : theme.border, backgroundColor: selected ? theme.surfaceRaised : theme.surface }]}
-										>
-											<AppText bold={selected} accent={selected} contentDirection={languages[option].direction}>{languages[option].name}</AppText>
-										</Pressable>
-									);
-								})}
+							<View style={styles.options}>
+								{supportedLanguages.map(option => (
+									<PreferenceChoice
+										key={option}
+										title={languages[option].name}
+										direction={languages[option].direction}
+										selected={option === language}
+										disabled={busy}
+										onPress={() => savePreference(() => setLanguage(option), 'settings.languageSaveFailed')}
+									/>
+								))}
+							</View>
+						</View>
+						<View style={[styles.preferenceDivider, { backgroundColor: theme.border }]} />
+						<View style={styles.preferenceRow}>
+							<AppText bold style={styles.preferenceLabel}>{t('settings.calendar')}</AppText>
+							<View style={styles.options}>
+								{calendars.map(option => (
+									<PreferenceChoice
+										key={option}
+										title={t(`calendar.${option}`)}
+										direction={direction}
+										selected={option === calendar}
+										disabled={busy}
+										onPress={() => savePreference(() => setCalendar(option), 'settings.calendarSaveFailed')}
+									/>
+								))}
 							</View>
 						</View>
 						<View style={[styles.preferenceDivider, { backgroundColor: theme.border }]} />
@@ -445,6 +456,27 @@ const themeLabels: Record<ThemeName, Message> = {
 	Pink: 'settings.themePink',
 };
 
+function PreferenceChoice({ title, direction, selected, disabled, onPress }: {
+	title: string;
+	direction: Direction;
+	selected: boolean;
+	disabled: boolean;
+	onPress: () => void;
+}) {
+	const { theme } = useTheme();
+	return (
+		<Pressable
+			accessibilityRole="radio"
+			accessibilityState={{ selected, disabled }}
+			disabled={disabled || selected}
+			onPress={onPress}
+			style={[styles.option, { borderColor: selected ? theme.green : theme.border, backgroundColor: selected ? theme.surfaceRaised : theme.surface }]}
+		>
+			<AppText bold={selected} accent={selected} contentDirection={direction}>{title}</AppText>
+		</Pressable>
+	);
+}
+
 function AccordionHeader({
 	title,
 	expanded,
@@ -495,8 +527,8 @@ const styles = StyleSheet.create({
 	preferenceDivider: { height: StyleSheet.hairlineWidth, marginVertical: 1 },
 	preferenceRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 	preferenceLabel: { flex: 1 },
-	languageOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-	languageOption: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 8, borderWidth: 1 },
+	options: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+	option: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 8, borderWidth: 1 },
 	weekStartSelect: { minWidth: 140, minHeight: 42, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
 	selectOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: '#0008' },
 	selectMenu: { width: '100%', maxWidth: 360, borderWidth: 1, borderRadius: 8, paddingVertical: 6 },

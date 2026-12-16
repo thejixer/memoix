@@ -1,5 +1,26 @@
 # Memoix Changelog
 
+## [1.0.8] - 2026/12/16
+
+### ADD
+
+- Add a Gregorian or Shamsi calendar preference independent of English and Persian language selection. Show the choice below Language in Settings and include it in SQLite backups.
+- Support Shamsi date selection and formatting across memories, birthdates, filters, and analytics, with labeled Gregorian fallback for dates outside the supported range.
+
+### FIX
+
+- Reload the calendar and first day of the week immediately after restoring a backup. Default missing calendar preferences to Gregorian.
+- Preserve explicit expense date ranges across tab changes and keep the selected expense day within the displayed range.
+
+### REFACTOR
+
+- Use shared calendar conversion for picker navigation, calendar-year heatmaps, and birthday recurrence, including leap-day handling. Keep stored dates and the database schema unchanged.
+- Add the `jalaali-js` dependency and document calendar behavior and limitations in the README.
+
+### TEST
+
+- Add calendar conversion, localization, year-boundary, birthday, and preference regression tests.
+
 ## [1.0.7] - 2026/12/16
 
 ### FIX

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { calendarDate, calendarParts, daysInMonth, lastYear } from '../calendar';
 import { displayAmount, normalizeDigits, useLocale, weekdayDate } from '../locale';
 import { useTheme } from '../theme';
 
@@ -11,12 +12,6 @@ type Props = {
   onSelect: (date: Date) => void;
 };
 
-function withDate(value: Date, year: number, month: number, day: number) {
-  const date = new Date(value);
-  date.setFullYear(year, month, day);
-  return date;
-}
-
 export default function LocalizedDatePicker({
   label,
   value,
@@ -24,39 +19,49 @@ export default function LocalizedDatePicker({
   onCancel,
   onSelect,
 }: Props) {
-  const { direction, formatDate, formatNumber, t } = useLocale();
+  const locale = useLocale();
+  const { direction, formatNumber, t } = locale;
   const { theme } = useTheme();
   const rtl = direction === 'rtl';
   const [selected, setSelected] = useState(value);
-  const [month, setMonth] = useState(() => withDate(value, value.getFullYear(), value.getMonth(), 1));
+  const [view, setView] = useState(() => calendarParts(locale.calendar, value));
+  const { calendar, year, month } = view;
+  const fallback = calendar !== locale.calendar;
+  const formatDate = fallback ? locale.formatGregorian : locale.formatDate;
   const [jumpOpen, setJumpOpen] = useState(false);
-  const [jumpYear, setJumpYear] = useState(() => String(value.getFullYear()));
-  const [jumpMonth, setJumpMonth] = useState(value.getMonth());
-  const year = month.getFullYear();
-  const monthIndex = month.getMonth();
-  const weekdayOffset = (month.getDay() - weekStartsOn + 7) % 7;
-  const monthDays = withDate(month, year, monthIndex + 1, 0).getDate();
-  const validJumpYear = /^\d{1,4}$/.test(jumpYear) && Number(jumpYear) > 0;
+  const [jumpYear, setJumpYear] = useState(() => String(year));
+  const [jumpMonth, setJumpMonth] = useState(month);
+  const first = calendarDate(calendar, year, month, 1);
+  const heading = formatDate(first, { month: 'long', year: 'numeric' });
+  const weekdayOffset = (first.getDay() - weekStartsOn + 7) % 7;
+  const monthDays = daysInMonth(calendar, year, month);
+  const maximum = lastYear[calendar];
+  const validJumpYear = /^\d{1,4}$/.test(jumpYear) && Number(jumpYear) > 0 && Number(jumpYear) <= maximum;
+  const selection = calendarParts(calendar, selected);
+  const moveMonth = (step: -1 | 1) => {
+    const next = month + step;
+    setView({ ...view, year: next < 1 || next > 12 ? year + step : year, month: (next + 11) % 12 + 1 });
+  };
 
   return (
     <Modal transparent animationType="fade" onRequestClose={jumpOpen ? () => setJumpOpen(false) : onCancel} supportedOrientations={['portrait']}>
       <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View accessibilityViewIsModal style={[styles.panel, { direction, backgroundColor: theme.surface, borderColor: theme.border }]}>
           <ScrollView keyboardShouldPersistTaps="handled" bounces={false} contentContainerStyle={styles.content}>
-            <Text accessibilityRole="header" style={[styles.heading, { color: theme.white, writingDirection: direction, textAlign: 'left' }]}>{label}</Text>
+            <Text accessibilityRole="header" style={[styles.heading, { color: theme.white, writingDirection: direction, textAlign: 'left' }]}>{fallback ? `${label} (${t('calendar.gregorian')})` : label}</Text>
             {jumpOpen ? (
               <>
                 <YearInput label={t('picker.year')} value={jumpYear} onChange={setJumpYear} />
                 {!validJumpYear && (
-                  <Text accessibilityLiveRegion="polite" style={{ color: theme.danger }}>{t('picker.invalidYear')}</Text>
+                  <Text accessibilityLiveRegion="polite" style={{ color: theme.danger }}>{t('picker.invalidYear', { maximum: formatNumber(maximum, { useGrouping: false }) })}</Text>
                 )}
                 <View style={styles.monthGrid}>
                   {Array.from({ length: 12 }, (_, index) => (
                     <View key={index} style={styles.monthCell}>
                       <PickerButton
-                        title={formatDate(withDate(month, 2024, index, 1), { month: 'short' })}
-                        selected={jumpMonth === index}
-                        onPress={() => setJumpMonth(index)}
+                        title={formatDate(calendarDate(calendar, year, index + 1, 1), { month: calendar === 'shamsi' ? 'long' : 'short' })}
+                        selected={jumpMonth === index + 1}
+                        onPress={() => setJumpMonth(index + 1)}
                       />
                     </View>
                   ))}
@@ -64,7 +69,7 @@ export default function LocalizedDatePicker({
                 <View style={styles.actions}>
                   <PickerButton title={t('common.cancel')} onPress={() => setJumpOpen(false)} />
                   <PickerButton title={t('common.done')} disabled={!validJumpYear} onPress={() => {
-                    setMonth(withDate(month, Number(jumpYear), jumpMonth, 1));
+                    setView({ ...view, year: Number(jumpYear), month: jumpMonth });
                     setJumpOpen(false);
                   }} />
                 </View>
@@ -72,17 +77,17 @@ export default function LocalizedDatePicker({
             ) : (
               <>
                 <View style={styles.navigation}>
-                  <PickerButton title={rtl ? '›' : '‹'} label={t('picker.previousMonth')} disabled={year === 1 && monthIndex === 0} onPress={() => setMonth(withDate(month, year, monthIndex - 1, 1))} />
+                  <PickerButton title={rtl ? '›' : '‹'} label={t('picker.previousMonth')} disabled={year === 1 && month === 1} onPress={() => moveMonth(-1)} />
                   <PickerButton
-                    title={formatDate(month, { month: 'long', year: 'numeric' })}
-                    label={t('common.labelValue', { label: t('picker.monthAndYear'), value: formatDate(month, { month: 'long', year: 'numeric' }) })}
+                    title={heading}
+                    label={t('common.labelValue', { label: t('picker.monthAndYear'), value: heading })}
                     onPress={() => {
                       setJumpYear(String(year));
-                      setJumpMonth(monthIndex);
+                      setJumpMonth(month);
                       setJumpOpen(true);
                     }}
                   />
-                  <PickerButton title={rtl ? '‹' : '›'} label={t('picker.nextMonth')} disabled={year === 9999 && monthIndex === 11} onPress={() => setMonth(withDate(month, year, monthIndex + 1, 1))} />
+                  <PickerButton title={rtl ? '‹' : '›'} label={t('picker.nextMonth')} disabled={year === maximum && month === 12} onPress={() => moveMonth(1)} />
                 </View>
                 <View style={styles.gridRow}>
                   {Array.from({ length: 7 }, (_, index) => (
@@ -96,8 +101,8 @@ export default function LocalizedDatePicker({
                     {Array.from({ length: 7 }, (_, column) => {
                       const day = row * 7 + column - weekdayOffset + 1;
                       if (day < 1 || day > monthDays) return <View key={column} style={styles.dayCell} />;
-                      const date = withDate(value, year, monthIndex, day);
-                      const isSelected = selected.getFullYear() === year && selected.getMonth() === monthIndex && selected.getDate() === day;
+                      const date = calendarDate(calendar, year, month, day, value);
+                      const isSelected = selection.year === year && selection.month === month && selection.day === day;
                       return (
                         <View key={column} style={styles.dayCell}>
                           <PickerButton

@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import { Calendar, calendarParts, readCalendar } from './calendar';
 import en from './locales/en.json';
 import fa from './locales/fa.json';
 
@@ -23,7 +24,20 @@ export function readLanguage(value: string | null): Language {
   return supportedLanguages.find(language => language === value) ?? 'en';
 }
 
-export function createLocale(language: Language) {
+export async function readLocalePreferences(getSetting: (key: string) => Promise<string | null>) {
+  const language = readLanguage(await getSetting('language'));
+  const calendar = readCalendar(await getSetting('calendar_system'));
+  const start = Number(await getSetting('week_starts_on'));
+  const weekStartsOn = Number.isInteger(start) && start >= 0 && start <= 6 ? start : 0;
+  return { language, calendar, weekStartsOn };
+}
+
+const shamsiMonths = {
+  en: ['Farvardin', 'Ordibehesht', 'Khordad', 'Tir', 'Mordad', 'Shahrivar', 'Mehr', 'Aban', 'Azar', 'Dey', 'Bahman', 'Esfand'],
+  fa: ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'],
+};
+
+export function createLocale(language: Language, calendar: Calendar = 'gregorian') {
   const { direction, locale, messages } = languages[language];
   const translations: Partial<Record<Message, string>> = messages;
 
@@ -39,7 +53,42 @@ export function createLocale(language: Language) {
     return formatter.format(value);
   };
 
+  const formatGregorian = (date: Date, options?: Intl.DateTimeFormatOptions) => {
+    const key = JSON.stringify(options ?? {});
+    let formatter = dates.get(key);
+    if (!formatter) {
+      formatter = new Intl.DateTimeFormat(locale, { ...options, calendar: 'gregory' });
+      dates.set(key, formatter);
+    }
+    return formatter.format(date);
+  };
+
+  const formatDate = (date: Date, options?: Intl.DateTimeFormatOptions) => {
+    if (calendar === 'gregorian' || (options && !options.day && !options.month && !options.year)) {
+      return formatGregorian(date, options);
+    }
+    const parts = calendarParts(calendar, date);
+    if (parts.calendar === 'gregorian') {
+      return `${formatGregorian(date, options)} (${messages['calendar.gregorian']})`;
+    }
+
+    // Use the picker's conversion even on devices with different Intl calendar support.
+    const year = !options || options.year ? formatNumber(parts.year, { useGrouping: false }) : '';
+    const day = !options || options.day ? formatNumber(parts.day) : '';
+    const namedMonth = options?.month === 'long' || options?.month === 'short';
+    const name = shamsiMonths[language][parts.month - 1];
+    const compactMonth = options?.month === 'short' && !day && !year && language === 'en';
+    const month = namedMonth ? (compactMonth ? name.slice(0, 3) : name) : formatNumber(parts.month);
+    const label = namedMonth
+      ? [day, month, year].filter(Boolean).join(' ')
+      : [year, month, day].filter(Boolean).join('/');
+    const weekday = options?.weekday && formatGregorian(date, { weekday: options.weekday });
+    const time = options?.hour && formatGregorian(date, { hour: options.hour, minute: options.minute });
+    return [weekday, label, time].filter(Boolean).join(language === 'fa' ? '، ' : ', ');
+  };
+
   return {
+    calendar,
     language,
     direction,
     t: (key: Message, values?: Values) => {
@@ -50,15 +99,8 @@ export function createLocale(language: Language) {
         return value ?? match;
       });
     },
-    formatDate: (date: Date, options?: Intl.DateTimeFormatOptions) => {
-      const key = JSON.stringify(options ?? {});
-      let formatter = dates.get(key);
-      if (!formatter) {
-        formatter = new Intl.DateTimeFormat(locale, { ...options, calendar: 'gregory' });
-        dates.set(key, formatter);
-      }
-      return formatter.format(date);
-    },
+    formatDate,
+    formatGregorian,
     formatNumber,
   };
 }
@@ -78,7 +120,8 @@ export function errorMessage(error: unknown, t: Translate): string {
 
 type LocaleContextValue = ReturnType<typeof createLocale> & {
   setLanguage: (language: Language) => Promise<void>;
-  reloadLanguage: () => Promise<ReturnType<typeof createLocale>>;
+  setCalendar: (calendar: Calendar) => Promise<void>;
+  reloadLocale: () => Promise<ReturnType<typeof createLocale>>;
 };
 
 export const LocaleContext = createContext<LocaleContextValue | null>(null);

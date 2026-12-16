@@ -13,9 +13,11 @@ The documented product in this repository is an Expo mobile app in [`mobile/`](.
 - **Memory analytics:** View activity by calendar date and statistics for the intervals between entries, including mean, median, and standard deviation.
 - **Expense analytics:** View daily expense totals for a date range, inspect expenses on a selected day, and compare totals for tag and person combinations.
 - **Preferences:** Choose from four built-in themes, set the first day of the week, and manage the highlight color palette. The week-start setting controls calendar pickers, the memory activity heatmap, and the default week shown in expense analytics. Highlight colors are shared across memories; removing a color does not alter existing highlights.
-- **Language:** English is the default. Choose **فارسی** under **Settings → Preferences → Language** to switch in place to Persian with a right-to-left layout on Android and iOS. Dates and the in-app date picker use the Gregorian calendar. Persian mode displays Persian digits, and expense entry accepts Persian and Latin digits. The native time picker uses the device’s time format and digits. Other system controls, including the keyboard and share sheet, follow the system language.
+- **Language:** English is the default. Choose **فارسی** under **Settings → Preferences → Language** to switch in place to Persian with a right-to-left layout on Android and iOS. Persian mode displays Persian digits, and expense entry accepts Persian and Latin digits. The native time picker uses the device’s time format and digits. Other system controls, including the keyboard and share sheet, follow the system language.
+- **Calendar:** Choose **Gregorian** (default) or **Shamsi** (شمسی) under **Settings → Preferences → Calendar**, directly below Language. Both calendars work in English and Persian. The choice immediately updates date pickers, memory cards, birthdates, filters, charts, and analytics. For example, March 21, 2026 appears on a Shamsi memory card as **1 Farvardin 1405** or **۱ فروردین ۱۴۰۵**. Switching leaves stored dates, times, selected filter days, and the first day of the week unchanged. Explicit expense date ranges stay selected when switching tabs.
+- **Calendar years and birthdays:** Switching calendars returns the activity heatmap to the current year in that calendar. A Shamsi year runs from 1 Farvardin through the last day of Esfand. Upcoming birthdays repeat by month and day in the selected calendar, so switching calendars can change a reminder date. In non-leap years, 30 Esfand falls back to 29 Esfand and February 29 to February 28. Shamsi supports years 1–3177. Dates outside that range use a labeled Gregorian fallback and follow Gregorian birthday rules.
 - **App lock:** On supported iOS and Android devices, require device authentication to open Memoix. After successful authentication, switching away and returning within two minutes does not require another prompt; Memoix never locks just because two minutes passed while it stayed open. Returning after two minutes requires authentication. Memoix cannot distinguish a phone screen lock from other backgrounding, so locking the phone does not immediately end the window. The device passcode can be used as a fallback. Enabling app lock also enables the platform's screen privacy protection.
-- **Backup and restore:** Export a ZIP backup containing the SQLite database and avatar images. Restore accepts a validated Memoix database file or ZIP backup and replaces the current database and avatar files on the device. The saved app language takes effect after restore. A backup without a supported language preference opens in English.
+- **Backup and restore:** Export a ZIP backup containing the SQLite database and avatar images. Restore accepts a validated Memoix database file or ZIP backup and replaces the current database and avatar files on the device. The saved language, calendar, and first day of the week take effect immediately after restore. Missing or unsupported values default independently to English, Gregorian, and Sunday.
 
 ## Data and privacy
 
@@ -51,13 +53,14 @@ Run from `mobile/`:
 ```sh
 npm run typecheck
 npm run lint
+npm test
 ```
 
 The Android GitHub Actions workflow runs typecheck and lint, then builds a release APK when manually dispatched or when matching changes are pushed to the `mobile` or `mobile-app` branches. It installs dependencies, generates the Android project with Expo prebuild, and runs Gradle.
 
 ### Add a translation
 
-Add a JSON catalog in `mobile/src/locales/` using `en.json` as the key and placeholder reference. Register the catalog, locale identifier, display name, and reading direction in `mobile/src/locale.ts`. Missing translations fall back to English.
+Add a JSON catalog in `mobile/src/locales/` using `en.json` as the key and placeholder reference. Register the catalog, locale identifier, display name, Shamsi month names, and reading direction in `mobile/src/locale.ts`. Missing translations fall back to English.
 
 ## Project layout
 
@@ -65,6 +68,7 @@ Add a JSON catalog in `mobile/src/locales/` using `en.json` as the key and place
 mobile/src/app/          Expo Router route definitions and tab navigation
 mobile/src/screens/      Screen-level workflows
 mobile/src/components/   Reusable React Native UI components, including floating-label fields and KPI cards
+mobile/src/calendar.ts   Local Gregorian and Shamsi date conversion and year boundaries
 mobile/src/database.ts   SQLite schema, queries, writes, backup, and restore
 mobile/src/domain.ts     Data types, marker parsing, filtering, and statistics
 mobile/src/theme.ts      Theme palettes and theme context

@@ -1,4 +1,5 @@
-import { createLocale, errorMessage, Language, LocaleContext, readLanguage } from './locale';
+import { createLocale, errorMessage, Language, LocaleContext, readLocalePreferences } from './locale';
+import { Calendar } from './calendar';
 import {
   ReactNode,
   useCallback,
@@ -21,13 +22,13 @@ import { font, isThemeName, ThemeContext, ThemeName, themes } from './theme';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 
 const MINIMUM_SPLASH_DURATION_MS = 1000;
-const LANGUAGE_SETTING = 'language';
 const DynamicLauncherIcon = requireOptionalNativeModule<{ setTheme: (theme: string) => Promise<void> }>(
   'DynamicLauncherIcon',
 );
 
 export function MemoixProvider({ children }: { children: ReactNode }) {
   const [languagePreference, setLanguageState] = useState<Language | null>(null);
+  const [calendar, setCalendarState] = useState<Calendar>('gregorian');
   const language = languagePreference ?? 'en';
   const systemColorScheme = useColorScheme();
   const initialColorScheme = useRef(systemColorScheme);
@@ -38,20 +39,31 @@ export function MemoixProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<Error | null>(null);
 
-  const reloadLanguage = useCallback(async () => {
-    const saved = readLanguage(await getAppSetting(LANGUAGE_SETTING));
-    setLanguageState(saved);
-    return createLocale(saved);
+  const applyLocale = useCallback((saved: Awaited<ReturnType<typeof readLocalePreferences>>) => {
+    setLanguageState(saved.language);
+    setCalendarState(saved.calendar);
+    setWeekStartsOnState(saved.weekStartsOn);
+  }, []);
+
+  const reloadLocale = useCallback(async () => {
+    const saved = await readLocalePreferences(getAppSetting);
+    applyLocale(saved);
+    return createLocale(saved.language, saved.calendar);
+  }, [applyLocale]);
+
+  const setCalendar = useCallback(async (next: Calendar) => {
+    await setAppSetting('calendar_system', next);
+    setCalendarState(next);
   }, []);
 
   const setLanguage = useCallback(async (nextLanguage: Language) => {
-    await setAppSetting(LANGUAGE_SETTING, nextLanguage);
+    await setAppSetting('language', nextLanguage);
     setLanguageState(nextLanguage);
   }, []);
 
   const locale = useMemo(() => ({
-    ...createLocale(language), setLanguage, reloadLanguage,
-  }), [language, setLanguage, reloadLanguage]);
+    ...createLocale(language, calendar), setLanguage, setCalendar, reloadLocale,
+  }), [language, calendar, setLanguage, setCalendar, reloadLocale]);
 
   useEffect(() => {
     let active = true;
@@ -60,17 +72,12 @@ export function MemoixProvider({ children }: { children: ReactNode }) {
 
     initializeDatabase()
       .then(async () => {
-        const savedLanguage = readLanguage(await getAppSetting(LANGUAGE_SETTING));
+        const savedLocale = await readLocalePreferences(getAppSetting);
         const savedTheme = await getAppSetting('theme');
-        const savedWeekStart = await getAppSetting('week_starts_on');
         const savedHighlightsEnabled = await getAppSetting('highlights_enabled');
         if (active) {
-          setLanguageState(savedLanguage);
+          applyLocale(savedLocale);
           setHighlightsEnabledState(savedHighlightsEnabled !== '0');
-          const parsedWeekStart = Number(savedWeekStart);
-          if (Number.isInteger(parsedWeekStart) && parsedWeekStart >= 0 && parsedWeekStart <= 6) {
-            setWeekStartsOnState(parsedWeekStart);
-          }
           const initialTheme = isThemeName(savedTheme)
             ? savedTheme
             : initialColorScheme.current === 'light' ? 'Light' : 'Dark';
@@ -98,7 +105,7 @@ export function MemoixProvider({ children }: { children: ReactNode }) {
       active = false;
       if (hideSplashTimeout) clearTimeout(hideSplashTimeout);
     };
-  }, []);
+  }, [applyLocale]);
 
   const setTheme = useCallback(async (nextTheme: ThemeName) => {
     await setAppSetting('theme', nextTheme);

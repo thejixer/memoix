@@ -1,4 +1,5 @@
-// domain.ts
+import { Calendar, calendarDate, calendarParts, daysInMonth, lastYear } from './calendar';
+
 export type MemoryType = 'memo' | 'expense';
 
 export type TextHighlight = {
@@ -59,7 +60,7 @@ export function mentionKey(fullName: string): string {
 
 export function localDateKey(value: string | Date): string {
   const date = value instanceof Date ? value : new Date(value);
-  const year = date.getFullYear();
+  const year = String(date.getFullYear()).padStart(4, '0');
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
@@ -69,11 +70,12 @@ export function getUpcomingBirthdays(
   people: readonly Pick<Person, 'id' | 'fullName' | 'mentionKey' | 'birthdate'>[],
   today = new Date(),
   daysAhead = 7,
+  calendar: Calendar = 'gregorian',
 ): UpcomingBirthday[] {
   const todayDate = new Date(today);
   todayDate.setHours(12, 0, 0, 0);
   const todayKey = localDateKey(todayDate);
-  const thisYear = todayDate.getFullYear();
+  const todayParts = calendarParts(calendar, todayDate);
   const todayUtc = Date.UTC(
     todayDate.getFullYear(),
     todayDate.getMonth(),
@@ -90,15 +92,18 @@ export function getUpcomingBirthdays(
       return [];
     }
 
-    const month = birthdate.getMonth();
-    const day = birthdate.getDate();
+    const birth = calendarParts(todayParts.calendar, birthdate);
+    const thisYear = birth.calendar === todayParts.calendar ? todayParts.year : todayDate.getFullYear();
     const birthdayForYear = (year: number) => {
-      const isLeapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-      return new Date(year, month, month === 1 && day === 29 && !isLeapYear ? 28 : day, 12);
+      const day = Math.min(birth.day, daysInMonth(birth.calendar, year, birth.month));
+      return calendarDate(birth.calendar, year, birth.month, day);
     };
 
     let date = birthdayForYear(thisYear);
-    if (localDateKey(date) < todayKey) date = birthdayForYear(thisYear + 1);
+    if (localDateKey(date) < todayKey) {
+      if (thisYear >= lastYear[birth.calendar]) return [];
+      date = birthdayForYear(thisYear + 1);
+    }
     const daysUntil = Math.round(
       (Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - todayUtc) /
         86_400_000,

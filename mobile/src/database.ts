@@ -573,7 +573,7 @@ export async function getMemoryAnalytics(
   query: string,
   since: string,
   until: string,
-  year: number,
+  range: { start: Date; end: Date },
 ): Promise<MemoryAnalytics> {
   const db = await getDatabase();
   const filter = buildMemoryFilter(query, since, until);
@@ -620,8 +620,6 @@ export async function getMemoryAnalytics(
       (SELECT MAX(gap) FROM gaps) AS maximum`,
     ...filter.parameters,
   );
-  const firstYearDay = `${year}-01-01`;
-  const lastYearDay = `${year}-12-31`;
   const activityPromise = db.getAllAsync<{ date: string; count: number }>(
     `${filteredCte}
      SELECT date(filtered.occurred_at, 'localtime') AS date, COUNT(*) AS count
@@ -629,8 +627,8 @@ export async function getMemoryAnalytics(
      WHERE date(filtered.occurred_at, 'localtime') BETWEEN ? AND ?
      GROUP BY date(filtered.occurred_at, 'localtime')`,
     ...filter.parameters,
-    firstYearDay,
-    lastYearDay,
+    localDateKey(range.start),
+    localDateKey(range.end),
   );
   const [statsRow, activityRows] = await Promise.all([
     statsPromise,

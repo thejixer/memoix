@@ -7,15 +7,17 @@ import {
   getExpenseAnalytics,
   getExpensesOnDate,
 } from '../database';
-import { Memory } from '../domain';
+import { localDateKey, Memory } from '../domain';
 import { AppText, Card, DateFilterField, KPICard, Page } from '../components/ui';
 import { CompositeBarChart, DailyLineChart } from '../components/ExpenseCharts';
 import { useTheme } from '../theme';
 
 const EXPENSES_BATCH_SIZE = 40;
 
-function dateKey(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+function focusDateInRange(days: ExpenseAnalytics['days'], selected: string | null) {
+  return selected && days.some(day => day.date === selected)
+    ? selected
+    : days[days.length - 1]?.date ?? null;
 }
 
 function getDefaultDateRange(weekStartsOn: number, now = new Date()) {
@@ -24,7 +26,7 @@ function getDefaultDateRange(weekStartsOn: number, now = new Date()) {
   since.setDate(since.getDate() - ((since.getDay() - weekStartsOn + 7) % 7));
   const until = new Date(since);
   until.setDate(until.getDate() + 6);
-  return { since: dateKey(since), until: dateKey(until) };
+  return { since: localDateKey(since), until: localDateKey(until) };
 }
 
 const emptyAnalytics: ExpenseAnalytics = {
@@ -37,15 +39,15 @@ const emptyAnalytics: ExpenseAnalytics = {
 export default function ExpenseAnalyticsScreen() {
   const { formatDate, formatNumber, t } = useLocale();
   const { weekStartsOn } = useTheme();
-  const [since, setSince] = useState(() => getDefaultDateRange(weekStartsOn).since);
-  const [until, setUntil] = useState(() => getDefaultDateRange(weekStartsOn).until);
+  const [filters, setFilters] = useState<ReturnType<typeof getDefaultDateRange> | null>(null);
+  const { since, until } = filters ?? getDefaultDateRange(weekStartsOn);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [analytics, setAnalytics] = useState(emptyAnalytics);
   const [selectedDay, setSelectedDay] = useState<Memory[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [failure, setFailure] = useState<Error | null>(null);
-  const currentFocusDate = selectedDate ?? analytics.days[analytics.days.length - 1]?.date ?? null;
+  const currentFocusDate = focusDateInRange(analytics.days, selectedDate);
   const focusDay = currentFocusDate ? new Date(`${currentFocusDate}T12:00:00`) : null;
   const focusDayTotal =
     analytics.days.find(day => day.date === currentFocusDate)?.total ?? 0;
@@ -62,7 +64,7 @@ export default function ExpenseAnalyticsScreen() {
         .then(async nextAnalytics => {
           if (!active) return;
           setAnalytics(nextAnalytics);
-          const date = selectedDate ?? nextAnalytics.days[nextAnalytics.days.length - 1]?.date;
+          const date = focusDateInRange(nextAnalytics.days, selectedDate);
           if (!date) {
             setSelectedDay([]);
             return;
@@ -96,18 +98,6 @@ export default function ExpenseAnalyticsScreen() {
         active = false;
       };
     }, [selectedDate, since, until, weekStartsOn]),
-  );
-
-  useFocusEffect(
-    useCallback(
-      () => () => {
-        const range = getDefaultDateRange(weekStartsOn);
-        setSince(range.since);
-        setUntil(range.until);
-        setSelectedDate(null);
-      },
-      [weekStartsOn],
-    ),
   );
 
   const focusDate = currentFocusDate;
@@ -151,7 +141,7 @@ export default function ExpenseAnalyticsScreen() {
             compact
             clearInside
             onChange={value => {
-              setSince(value);
+              setFilters({ since: value, until });
               setSelectedDate(null);
             }}
           />
@@ -164,7 +154,7 @@ export default function ExpenseAnalyticsScreen() {
             compact
             clearInside
             onChange={value => {
-              setUntil(value);
+              setFilters({ since, until: value });
               setSelectedDate(null);
             }}
           />

@@ -1,5 +1,6 @@
 import { errorMessage, timestampOptions, useLocale } from '../locale';
-import { useCallback, useRef, useState } from 'react';
+import { calendarParts, lastYear, yearRange } from '../calendar';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
@@ -45,7 +46,7 @@ const emptyStats: GapStats = {
 export default function MemoriesScreen({
 	onEdit,
 }: Props) {
-	const { direction, formatDate, formatNumber, t } = useLocale();
+	const { calendar, direction, formatDate, formatNumber, t } = useLocale();
 	const formatYear = (year: number) => formatNumber(year, { useGrouping: false });
 	const days = (value: number) => t(value < 1 ? 'timeline.hours' : 'timeline.days', {
 		value: formatNumber(value < 1 ? value * 24 : value, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
@@ -56,9 +57,13 @@ export default function MemoriesScreen({
 	const [since, setSince] = useState('');
 	const [until, setUntil] = useState('');
 	const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
-	const [heatmapYear, setHeatmapYear] = useState(() =>
-		new Date().getFullYear(),
-	);
+	const [heatmap, setHeatmap] = useState(() => ({ calendar, year: calendarParts(calendar, new Date()).year }));
+	if (heatmap.calendar !== calendar) {
+		setHeatmap({ calendar, year: calendarParts(calendar, new Date()).year });
+	}
+	const heatmapYear = heatmap.year;
+	const range = useMemo(() => yearRange(heatmap.calendar, heatmapYear), [heatmap.calendar, heatmapYear]);
+	const showYear = (year: number) => setHeatmap({ calendar, year });
 	const [memories, setMemories] = useState<Memory[]>([]);
 	const [totalMemories, setTotalMemories] = useState(0);
 	const [stats, setStats] = useState<GapStats>(emptyStats);
@@ -127,7 +132,7 @@ export default function MemoriesScreen({
 			let active = true;
 			getBirthdayPeople()
 				.then(birthdayPeople => {
-					if (active) setUpcomingBirthdays(getUpcomingBirthdays(birthdayPeople));
+					if (active) setUpcomingBirthdays(getUpcomingBirthdays(birthdayPeople, new Date(), 7, calendar));
 				})
 				.catch(error => {
 					if (active) {
@@ -137,7 +142,7 @@ export default function MemoriesScreen({
 			return () => {
 				active = false;
 			};
-		}, []),
+		}, [calendar]),
 	);
 
 	useFocusEffect(
@@ -146,7 +151,7 @@ export default function MemoriesScreen({
 			let active = true;
 			setAnalyticsLoading(true);
 			const timer = setTimeout(() => {
-				getMemoryAnalytics(query, since, until, heatmapYear)
+				getMemoryAnalytics(query, since, until, range)
 					.then(analytics => {
 						if (!active) return;
 						setStats(analytics.stats);
@@ -165,7 +170,7 @@ export default function MemoriesScreen({
 				active = false;
 				clearTimeout(timer);
 			};
-		}, [heatmapYear, query, since, tab, until]),
+		}, [range, query, since, tab, until]),
 	);
 
 	const onScroll = (event: {
@@ -336,7 +341,8 @@ export default function MemoriesScreen({
 									<Pressable
 										accessibilityRole="button"
 										accessibilityLabel={t('timeline.showYear', { year: formatYear(heatmapYear - 1) })}
-										onPress={() => setHeatmapYear(year => year - 1)}
+										disabled={heatmapYear <= 1}
+										onPress={() => showYear(heatmapYear - 1)}
 										hitSlop={8}
 									>
 										<AppText accent style={styles.yearArrow}>
@@ -346,7 +352,8 @@ export default function MemoriesScreen({
 									<Pressable
 										accessibilityRole="button"
 										accessibilityLabel={t('timeline.showNextYear', { year: formatYear(heatmapYear) })}
-										onPress={() => setHeatmapYear(year => year + 1)}
+										disabled={heatmapYear >= lastYear[calendar]}
+										onPress={() => showYear(heatmapYear + 1)}
 										hitSlop={8}
 									>
 										<AppText bold accent style={styles.yearLabel}>
@@ -356,7 +363,8 @@ export default function MemoriesScreen({
 									<Pressable
 										accessibilityRole="button"
 										accessibilityLabel={t('timeline.showYear', { year: formatYear(heatmapYear + 1) })}
-										onPress={() => setHeatmapYear(year => year + 1)}
+										disabled={heatmapYear >= lastYear[calendar]}
+										onPress={() => showYear(heatmapYear + 1)}
 										hitSlop={8}
 									>
 										<AppText accent style={styles.yearArrow}>
@@ -365,7 +373,7 @@ export default function MemoriesScreen({
 									</Pressable>
 								</View>
 							</View>
-							<ActivityHeatmap counts={activityCounts} year={heatmapYear} weekStartsOn={weekStartsOn} />
+							<ActivityHeatmap counts={activityCounts} range={range} weekStartsOn={weekStartsOn} />
 							<AppText muted style={styles.hint}>
 								{t(stats.count === 1 ? 'timeline.oneMatch' : 'timeline.matchCount', { count: stats.count })}
 							</AppText>
