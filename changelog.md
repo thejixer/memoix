@@ -1,5 +1,15 @@
 # Memoix Changelog
 
+## [1.0.10] - 2026/12/19
+
+### ADD
+
+- Show the current app version in Settings > About, in English and Persian.
+
+### REFACTOR
+
+- Document that the About screen reads the version from Expo app config and keep the README current.
+
 ## [1.0.9] - 2026/12/16
 
 ### REFACTOR

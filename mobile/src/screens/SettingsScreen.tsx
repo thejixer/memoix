@@ -1,6 +1,7 @@
 import { errorMessage, Direction, languages, Message, supportedLanguages, useLocale, weekdayDate } from '../locale';
 import { calendars } from '../calendar';
 import { useEffect, useState } from 'react';
+import Constants from 'expo-constants';
 import {
 	Alert,
 	Linking,
@@ -430,6 +431,9 @@ export default function SettingsScreen() {
 					<View style={styles.sectionContent}>
 						<AppText muted>
 							{t('about.thanks')}
+						</AppText>
+						<AppText muted>
+							{t('about.version', { version: Constants.expoConfig?.version ?? '—' })}
 						</AppText>
 						<View style={styles.contactRow}>
 							<AppText muted>Contact: </AppText>

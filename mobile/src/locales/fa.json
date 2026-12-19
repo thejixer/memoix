@@ -233,6 +233,7 @@
   "backup.choose": "انتخاب نسخهٔ پشتیبان",
   "about.title": "درباره",
   "about.thanks": "از اینکه از Memoix استفاده می‌کنید سپاسگزارم! امیدوارم به شما کمک کند افکار و خاطراتتان را مرتب نگه دارید. نظر یا پیشنهادی دارید؟ خوشحال می‌شوم آن را بشنوم.",
+  "about.version": "نسخهٔ {version}",
   "about.emailFailed": "برنامهٔ ایمیل باز نشد",
   "picker.previousMonth": "ماه قبل",
   "picker.nextMonth": "ماه بعد",
