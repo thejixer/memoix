@@ -10,7 +10,7 @@ export default function StartupSplash({ showCopy }: { showCopy: boolean }) {
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={styles.brand}>
-        <View style={[styles.markFrame, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+        <View style={[styles.markFrame, theme.terminal && styles.terminalSquare, { borderColor: theme.border, backgroundColor: theme.surface }]}>
           <Image
             source={require('../../assets/splash-icon.png')}
             resizeMode="contain"
@@ -23,7 +23,7 @@ export default function StartupSplash({ showCopy }: { showCopy: boolean }) {
         <Text style={[styles.tagline, { color: theme.muted, writingDirection: direction }, direction === 'rtl' && { letterSpacing: 0 }]}>
           {showCopy ? t('common.tagline') : ' '}
         </Text>
-        <View style={[styles.accentLine, { backgroundColor: theme.green }]} />
+        <View style={[styles.accentLine, theme.terminal && styles.terminalSquare, { backgroundColor: theme.green }]} />
       </View>
       <View style={styles.loading}>
         <ActivityIndicator color={theme.green} />
@@ -34,6 +34,7 @@ export default function StartupSplash({ showCopy }: { showCopy: boolean }) {
 }
 
 const styles = StyleSheet.create({
+  terminalSquare: { borderRadius: 0 },
   container: {
     flex: 1,
     alignItems: 'center',

@@ -179,7 +179,7 @@ export default function SettingsScreen() {
 				<AppText bold style={styles.title}>{t('common.settings')}</AppText>
 				<AppText muted>{t('settings.personalize')}</AppText>
 			</View>
-			<Card style={styles.settingsCard}>
+			<Card style={[styles.settingsCard, theme.terminal && styles.terminalSquare]}>
 				<AccordionHeader title={t('common.preferences')} expanded={expandedSection === 'preferences'} onPress={() => toggleSection('preferences')} />
 				{expandedSection === 'preferences' ? (
 					<View style={styles.sectionContent}>
@@ -197,6 +197,7 @@ export default function SettingsScreen() {
 											onPress={() => void chooseTheme(option)}
 											style={[
 												styles.themeOption,
+												theme.terminal && styles.terminalSquare,
 												{
 													backgroundColor: selected ? theme.surfaceRaised : theme.surface,
 													borderColor: selected ? theme.green : theme.border,
@@ -208,7 +209,7 @@ export default function SettingsScreen() {
 											</AppText>
 											<View style={styles.themeSwatches}>
 												{[palette.background, palette.surface, palette.green, palette.muted].map((color, index) => (
-													<View key={`${option}-${index}`} style={[styles.themeSwatch, { backgroundColor: color }]} />
+													<View key={`${option}-${index}`} style={[styles.themeSwatch, theme.terminal && styles.terminalSquare, { backgroundColor: color }]} />
 												))}
 											</View>
 										</Pressable>
@@ -256,7 +257,7 @@ export default function SettingsScreen() {
 								accessibilityLabel={t('settings.startOfWeekValue', { day: weekDays[weekStartsOn] })}
 								accessibilityState={{ expanded: weekStartMenuOpen }}
 								onPress={() => setWeekStartMenuOpen(true)}
-								style={[styles.weekStartSelect, { backgroundColor: theme.surface, borderColor: theme.border }]}
+								style={[styles.weekStartSelect, theme.terminal && styles.terminalSquare, { backgroundColor: theme.surface, borderColor: theme.border }]}
 							>
 								<AppText>{weekDays[weekStartsOn]}</AppText>
 								<Svg width={16} height={16} viewBox="0 0 24 24" fill="none"><Path d="m6 9 6 6 6-6" stroke={theme.muted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
@@ -264,7 +265,7 @@ export default function SettingsScreen() {
 						</View>
 						<Modal visible={weekStartMenuOpen} transparent animationType="fade" onRequestClose={() => setWeekStartMenuOpen(false)}>
 							<Pressable style={[styles.selectOverlay, { direction }]} onPress={() => setWeekStartMenuOpen(false)}>
-								<View style={[styles.selectMenu, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+								<View style={[styles.selectMenu, theme.terminal && styles.terminalSquare, { backgroundColor: theme.surface, borderColor: theme.border }]}>
 									{weekDays.map((day, index) => {
 										const selected = weekStartsOn === index;
 										return <Pressable key={index} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => { void setWeekStartsOn(index); setWeekStartMenuOpen(false); }} style={[styles.selectOption, selected && { backgroundColor: theme.surfaceRaised }]}><AppText accent={selected} bold={selected}>{day}</AppText></Pressable>;
@@ -290,13 +291,13 @@ export default function SettingsScreen() {
 							<View style={styles.highlightPalette}>
 								{highlightPalette.map(color => (
 									<View key={color} style={styles.paletteItem}>
-										<View style={[styles.paletteSwatch, { backgroundColor: color, borderColor: theme.border }]} />
+										<View style={[styles.paletteSwatch, theme.terminal && styles.terminalSquare, { backgroundColor: color, borderColor: theme.border }]} />
 										<Pressable
 											accessibilityRole="button"
 											accessibilityLabel={t('settings.removeColor', { color })}
 											disabled={highlightPalette.length <= 1}
 											onPress={() => void updateHighlightPalette(highlightPalette.filter(item => item !== color))}
-											style={[styles.removeColorButton, { borderColor: theme.border, opacity: highlightPalette.length <= 1 ? 0.35 : 1 }]}
+											style={[styles.removeColorButton, theme.terminal && styles.terminalSquare, { borderColor: theme.border, opacity: highlightPalette.length <= 1 ? 0.35 : 1 }]}
 										>
 											<AppText muted>×</AppText>
 										</Pressable>
@@ -307,7 +308,7 @@ export default function SettingsScreen() {
 							<Modal visible={colorPickerOpen} transparent animationType="fade" onRequestClose={() => setColorPickerOpen(false)}>
 								<View style={[styles.selectOverlay, { direction }]}>
 									<Pressable style={StyleSheet.absoluteFill} onPress={() => setColorPickerOpen(false)} />
-									<View style={[styles.colorPicker, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+									<View style={[styles.colorPicker, theme.terminal && styles.terminalSquare, { backgroundColor: theme.surface, borderColor: theme.border }]}>
 										<AppText bold accent>{t('settings.addHighlightColor')}</AppText>
 										<AppText muted>{t('settings.pickReadableColor')}</AppText>
 										<View style={styles.colorChoiceGrid}>
@@ -320,7 +321,7 @@ export default function SettingsScreen() {
 														void updateHighlightPalette([...highlightPalette, color]);
 														setColorPickerOpen(false);
 													}}
-													style={[styles.colorChoice, { backgroundColor: color, borderColor: theme.border }]}
+													style={[styles.colorChoice, theme.terminal && styles.terminalSquare, { backgroundColor: color, borderColor: theme.border }]}
 												/>
 											))}
 										</View>
@@ -335,7 +336,7 @@ export default function SettingsScreen() {
 					</View>
 				) : null}
 			</Card>
-			<Card style={styles.settingsCard}>
+			<Card style={[styles.settingsCard, theme.terminal && styles.terminalSquare]}>
 				<AccordionHeader
 					title={t('settings.security')}
 					expanded={expandedSection === 'security'}
@@ -367,7 +368,7 @@ export default function SettingsScreen() {
 					</View>
 				) : null}
 			</Card>
-			<Card style={styles.settingsCard}>
+			<Card style={[styles.settingsCard, theme.terminal && styles.terminalSquare]}>
 				<AccordionHeader
 					title={t('backup.section')}
 					expanded={expandedSection === 'backup'}
@@ -422,7 +423,7 @@ export default function SettingsScreen() {
 					</View>
 				) : null}
 			</Card>
-			<Card style={styles.settingsCard}>
+			<Card style={[styles.settingsCard, theme.terminal && styles.terminalSquare]}>
 				<AccordionHeader
 					title={t('about.title')}
 					expanded={expandedSection === 'about'}
@@ -476,7 +477,7 @@ function PreferenceChoice({ title, direction, selected, disabled, onPress }: {
 			accessibilityState={{ selected, disabled }}
 			disabled={disabled || selected}
 			onPress={onPress}
-			style={[styles.option, { borderColor: selected ? theme.green : theme.border, backgroundColor: selected ? theme.surfaceRaised : theme.surface }]}
+			style={[styles.option, theme.terminal && styles.terminalSquare, { borderColor: selected ? theme.green : theme.border, backgroundColor: selected ? theme.surfaceRaised : theme.surface }]}
 		>
 			<AppText bold={selected} accent={selected} contentDirection={direction}>{title}</AppText>
 		</Pressable>
@@ -517,6 +518,7 @@ function AccordionHeader({
 }
 
 const styles = StyleSheet.create({
+	terminalSquare: { borderRadius: 0 },
 	settingsPage: { gap: 10, paddingHorizontal: 18 },
 	pageHeading: { gap: 2, marginBottom: 4 },
 	title: { fontSize: 27, lineHeight: 34, letterSpacing: -0.4 },

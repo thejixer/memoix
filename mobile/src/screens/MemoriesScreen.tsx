@@ -289,6 +289,7 @@ export default function MemoriesScreen({
 					<View
 						style={[
 							styles.birthdayCard,
+							theme.terminal && styles.terminalSquare,
 							{ backgroundColor: `${theme.green}15`, borderColor: theme.green },
 						]}
 					>
@@ -398,6 +399,7 @@ export default function MemoriesScreen({
 }
 
 const styles = StyleSheet.create({
+	terminalSquare: { borderRadius: 0 },
 	screen: { flex: 1 },
 	page: { paddingBottom: 16, gap: 14 },
 	titleRow: {

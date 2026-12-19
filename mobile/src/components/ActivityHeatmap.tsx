@@ -85,7 +85,7 @@ export default function ActivityHeatmap({
                       key={dayIndex}
                       accessible
                       accessibilityLabel={t(count === 1 ? 'timeline.heatmapOne' : 'timeline.heatmapCount', { count, date: formatDate(date) })}
-                      style={[styles.cell, { opacity, backgroundColor: theme.green }]}
+                      style={[styles.cell, theme.terminal && styles.terminalCell, { opacity, backgroundColor: theme.green }]}
                     />
                   );
                 })}
@@ -99,6 +99,7 @@ export default function ActivityHeatmap({
 }
 
 const styles = StyleSheet.create({
+  terminalCell: { borderRadius: 0 },
   wrapper: { flexDirection: 'row', gap: 5 },
   chart: { flex: 1, direction: 'ltr' },
   labels: { justifyContent: 'space-between', paddingVertical: 1 },

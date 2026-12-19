@@ -1,5 +1,11 @@
 # Memoix Changelog
 
+## [1.0.14] - 2026/12/19
+
+### FIX
+
+- Make Legacy theme controls, cards, menus, swatches, and charts square while retaining rounded people photos and navigation icons.
+
 ## [1.0.13] - 2026/12/19
 
 ### FIX

@@ -233,7 +233,7 @@ export default function PeopleScreen({
 									accessibilityRole="button"
 									key={tag.id}
 									onPress={() => onOpenTag(tag)}
-									style={styles.tagChip}
+									style={[styles.tagChip, theme.terminal && styles.terminalSquare]}
 								>
 									<AppText bold accent numberOfLines={1}>
 										#{tag.name}
@@ -269,6 +269,7 @@ function SearchIcon() {
 }
 
 const styles = StyleSheet.create({
+	terminalSquare: { borderRadius: 0 },
 	header: { flexDirection: 'row', alignItems: 'center' },
 	title: { fontSize: 19, letterSpacing: 1.5 },
 	sectionHeader: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },

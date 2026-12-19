@@ -196,6 +196,7 @@ export function TextField({
         selectionColor={theme.green}
         style={[
           styles.input,
+          theme.terminal && styles.terminalSquare,
           inputThemeStyle(theme),
           multiline && styles.multiline,
           style,
@@ -271,6 +272,7 @@ export function FloatingTextField({
         }}
         style={[
           styles.floatingInput,
+          theme.terminal && styles.terminalSquare,
           multiline && styles.floatingInputMultiline,
           { color: theme.white, fontFamily: theme.font, direction: writingDirection, writingDirection, textAlign: 'left' },
           style,
@@ -340,7 +342,7 @@ export function FloatingFieldFrame({
           multiline && styles.floatingOutlineMultiline,
           outlined && { backgroundColor: theme.surface, borderColor },
           outlined && focused && !hasError && styles.floatingOutlineFocused,
-          theme.terminal && outlined && styles.terminalOutline,
+          theme.terminal && outlined && styles.terminalSquare,
           theme.terminal && outlined && focused && !hasError && styles.terminalGlow,
         ]}
       >
@@ -413,6 +415,7 @@ export function KPICard({
       style={[
         styles.kpiCard,
         { backgroundColor: theme.surface, borderColor: theme.border },
+        theme.terminal && styles.terminalSquare,
         style,
       ]}
     >
@@ -748,6 +751,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   terminalChip: { borderRadius: 0 },
+  terminalSquare: { borderRadius: 0 },
   buttonDisabled: { opacity: 0.4 },
   pressed: { opacity: 0.7 },
   field: { gap: 6, flex: 1 },

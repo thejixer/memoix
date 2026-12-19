@@ -58,7 +58,7 @@ export default function MemoryCard({ memory }: { memory: Memory }) {
           {memory.people.map(person => (
             <View
               key={person}
-              style={[styles.entityBadge, { backgroundColor: theme.surfaceRaised, borderColor: theme.border }]}
+              style={[styles.entityBadge, theme.terminal && styles.terminalEntityBadge, { backgroundColor: theme.surfaceRaised, borderColor: theme.border }]}
             >
               <AppText muted style={styles.entityBadgeText}>
                 @{person}
@@ -68,7 +68,7 @@ export default function MemoryCard({ memory }: { memory: Memory }) {
           {memory.tags.map(tag => (
             <View
               key={tag}
-              style={[styles.entityBadge, { backgroundColor: theme.surfaceRaised, borderColor: theme.border }]}
+              style={[styles.entityBadge, theme.terminal && styles.terminalEntityBadge, { backgroundColor: theme.surfaceRaised, borderColor: theme.border }]}
             >
               <AppText muted style={styles.entityBadgeText}>
                 #{tag}
@@ -78,7 +78,7 @@ export default function MemoryCard({ memory }: { memory: Memory }) {
           {memory.places.map(place => (
             <View
               key={place}
-              style={[styles.entityBadge, { backgroundColor: theme.surfaceRaised, borderColor: theme.border }]}
+              style={[styles.entityBadge, theme.terminal && styles.terminalEntityBadge, { backgroundColor: theme.surfaceRaised, borderColor: theme.border }]}
             >
               <AppText muted style={styles.entityBadgeText}>
                 &{place}
@@ -94,6 +94,7 @@ export default function MemoryCard({ memory }: { memory: Memory }) {
 }
 
 const styles = StyleSheet.create({
+  terminalEntityBadge: { borderRadius: 0 },
   memoryCard: { gap: 10, position: 'relative', overflow: 'hidden' },
   expenseRibbon: { position: 'absolute', top: 0, start: 0 },
   date: { fontSize: 10 },

@@ -295,11 +295,13 @@ export default function EntityInput({
           style={[
             styles.inputFrame,
             floatingLabel && styles.floatingSearchFrame,
+            theme.terminal && styles.terminalSquare,
             multiline && {
               backgroundColor: theme.surface,
               borderColor: theme.border,
             },
             multiline && styles.multilineFrame,
+            theme.terminal && styles.terminalSquare,
           ]}
         >
         {Platform.OS !== 'android' && multiline && highlightsEnabled && highlights.length > 0 ? (
@@ -351,6 +353,7 @@ export default function EntityInput({
           autoCapitalize="sentences"
           style={[
             styles.input,
+            theme.terminal && styles.terminalSquare,
             {
               color: multiline && highlightsEnabled && highlights.length > 0 && Platform.OS !== 'android'
                 ? 'transparent'
@@ -425,6 +428,7 @@ export default function EntityInput({
           <View
             style={[
               styles.suggestions,
+              theme.terminal && styles.terminalSquare,
               {
                 top: suggestionsTop,
                 start: suggestionsStart,
@@ -451,6 +455,7 @@ export default function EntityInput({
             accessibilityRole="menu"
             style={[
               styles.androidHighlightMenu,
+              theme.terminal && styles.terminalSquare,
               {
                 top: highlightMenuTop,
                 start: highlightMenuStart,
@@ -482,7 +487,7 @@ export default function EntityInput({
                   }}
                   style={styles.androidSwatchHitArea}
                 >
-                  <View style={[styles.androidSwatch, { backgroundColor: color }]} />
+                  <View style={[styles.androidSwatch, theme.terminal && styles.terminalSquare, { backgroundColor: color }]} />
                 </Pressable>
               ))}
             </View>
@@ -525,7 +530,7 @@ export default function EntityInput({
         </View>
       </FloatingFieldFrame>
       {Platform.OS !== 'android' && (hasTextSelection || (showHighlightPalette && pendingHighlightSelection)) && highlightsEnabled && onHighlightsChange ? (
-        <View style={[styles.highlightActions, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+        <View style={[styles.highlightActions, theme.terminal && styles.terminalSquare, { borderColor: theme.border, backgroundColor: theme.surface }]}>
           {!showHighlightPalette ? (
             <Pressable
               accessibilityRole="button"
@@ -542,7 +547,7 @@ export default function EntityInput({
                   accessibilityRole="button"
                   accessibilityLabel={t('editor.applyColor', { color })}
                   onPress={() => applySelectedHighlight(color)}
-                  style={[styles.highlightSwatch, { backgroundColor: color, borderColor: theme.border }]}
+                  style={[styles.highlightSwatch, theme.terminal && styles.terminalSquare, { backgroundColor: color, borderColor: theme.border }]}
                 />
               ))}
               {selectionHasHighlight ? (
@@ -607,6 +612,7 @@ export function EntityMarkerDock({
 }
 
 const styles = StyleSheet.create({
+  terminalSquare: { borderRadius: 0 },
   container: { gap: 6 },
   label: { fontSize: 11 },
   inputFrame: { position: 'relative' },

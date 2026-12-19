@@ -134,6 +134,7 @@ export function CompositeBarChart({
               <View
                 style={[
                   styles.barFill,
+                  theme.terminal && styles.terminalBarTrack,
                   {
                     width: `${Math.max(3, (item.total / max) * 100)}%`,
                     backgroundColor: theme.green,

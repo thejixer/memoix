@@ -148,7 +148,7 @@ function YearInput({ label, value, onChange }: {
         selectTextOnFocus
         value={displayAmount(value, language).replace(/[٬,]/g, '')}
         onChangeText={text => onChange(normalizeDigits(text).replace(/[^\d]/g, ''))}
-        style={[styles.input, { color: theme.white, borderColor: theme.border, backgroundColor: theme.background }]}
+        style={[styles.input, theme.terminal && styles.terminalButton, { color: theme.white, borderColor: theme.border, backgroundColor: theme.background }]}
       />
     </View>
   );

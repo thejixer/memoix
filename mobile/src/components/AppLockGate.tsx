@@ -21,7 +21,7 @@ export default function AppLockGate({
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={styles.brand}>
-        <View style={[styles.markFrame, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+        <View style={[styles.markFrame, theme.terminal && styles.terminalSquare, { borderColor: theme.border, backgroundColor: theme.surface }]}>
           <Image
             source={require('../../assets/splash-icon.png')}
             resizeMode="contain"
@@ -66,6 +66,7 @@ export default function AppLockGate({
 }
 
 const styles = StyleSheet.create({
+  terminalSquare: { borderRadius: 0 },
   container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   brand: { alignItems: 'center' },
   markFrame: {

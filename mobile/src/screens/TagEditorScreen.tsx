@@ -156,7 +156,7 @@ export default function TagEditorScreen({
         <AppText accent>{direction === 'rtl' ? t('common.back') + ' ›' : '‹ ' + t('common.back')}</AppText>
       </Pressable>
       <View style={styles.tagHeader}>
-        <View style={[styles.tagMark, { backgroundColor: theme.surfaceRaised, borderColor: theme.green }]}>
+        <View style={[styles.tagMark, theme.terminal && styles.terminalSquare, { backgroundColor: theme.surfaceRaised, borderColor: theme.green }]}>
           <AppText bold accent style={styles.tagGlyph}>#</AppText>
         </View>
         <View style={styles.tagHeading}>
@@ -225,6 +225,7 @@ export default function TagEditorScreen({
 }
 
 const styles = StyleSheet.create({
+  terminalSquare: { borderRadius: 0 },
   page: { gap: 14 },
   backButton: { alignSelf: 'flex-start', paddingVertical: 2 },
   tagHeader: { flexDirection: 'row', alignItems: 'center', gap: 16 },
