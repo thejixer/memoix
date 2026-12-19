@@ -341,7 +341,7 @@ export function FloatingFieldFrame({
           outlined && { backgroundColor: theme.surface, borderColor },
           outlined && focused && !hasError && styles.floatingOutlineFocused,
           theme.terminal && outlined && styles.terminalOutline,
-          theme.terminal && focused && !hasError && styles.terminalGlow,
+          theme.terminal && outlined && focused && !hasError && styles.terminalGlow,
         ]}
       >
         {icon ? (

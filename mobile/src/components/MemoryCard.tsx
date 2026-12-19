@@ -38,7 +38,7 @@ export default function MemoryCard({ memory }: { memory: Memory }) {
               fill={`url(#expenseRibbonGradient${memory.id})`}
             />
           </Svg>
-          <AppText contentDirection={contentDirection}>
+          <AppText contentDirection={contentDirection} style={{ color: theme.terminal ? theme.green : theme.white }}>
             <AppText bold style={{ color: theme.green }}>
               {memory.amount === null ? '' : formatNumber(memory.amount)}
             </AppText>
@@ -47,7 +47,7 @@ export default function MemoryCard({ memory }: { memory: Memory }) {
           </AppText>
         </>
       ) : (
-        <AppText contentDirection={contentDirection}>
+        <AppText contentDirection={contentDirection} style={{ color: theme.terminal ? theme.green : theme.white }}>
           <HighlightedText text={memory.content} highlights={highlightsEnabled ? memory.highlights : []} />
         </AppText>
       )}

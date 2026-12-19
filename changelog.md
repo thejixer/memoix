@@ -1,5 +1,12 @@
 # Memoix Changelog
 
+## [1.0.13] - 2026/12/19
+
+### FIX
+
+- Show plain memory text in green in the Legacy theme while preserving selected highlight colors.
+- Avoid applying the terminal glow elevation to the plain memory input, which could dismiss the keyboard when focused.
+
 ## [1.0.12] - 2026/12/19
 
 ### FIX

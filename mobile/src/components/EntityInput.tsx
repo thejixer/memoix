@@ -311,7 +311,7 @@ export default function EntityInput({
             style={[
               styles.highlightMirror,
               bidiStyle,
-              { fontFamily: theme.font, color: theme.white },
+              { fontFamily: theme.font, color: theme.terminal ? theme.green : theme.white },
               { transform: [{ translateX: -inputScrollX }, { translateY: -inputScrollY }] },
             ]}
           />
@@ -354,7 +354,7 @@ export default function EntityInput({
             {
               color: multiline && highlightsEnabled && highlights.length > 0 && Platform.OS !== 'android'
                 ? 'transparent'
-                : theme.white,
+                : theme.terminal ? theme.green : theme.white,
               backgroundColor: multiline ? 'transparent' : theme.surface,
               borderColor: multiline ? 'transparent' : theme.border,
               fontFamily: theme.font,
