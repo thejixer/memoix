@@ -134,7 +134,7 @@ export function Card({
   style?: StyleProp<ViewStyle>;
 }) {
   const { theme } = useTheme();
-  return <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }, style]}>{children}</View>;
+  return <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }, theme.terminal && styles.terminalCard, style]}>{children}</View>;
 }
 
 export function Button({
@@ -166,6 +166,7 @@ export function Button({
           borderColor: danger ? theme.danger : secondary ? theme.border : theme.green,
           backgroundColor: secondary || danger ? theme.surface : theme.surfaceRaised,
         },
+        theme.terminal && styles.terminalButton,
         style,
       ]}
     >
@@ -339,6 +340,8 @@ export function FloatingFieldFrame({
           multiline && styles.floatingOutlineMultiline,
           outlined && { backgroundColor: theme.surface, borderColor },
           outlined && focused && !hasError && styles.floatingOutlineFocused,
+          theme.terminal && outlined && styles.terminalOutline,
+          theme.terminal && focused && !hasError && styles.terminalGlow,
         ]}
       >
         {icon ? (
@@ -672,7 +675,7 @@ export function Chip({
     <AppText accent={selected} style={styles.chipText}>{title}</AppText>
   );
   if (!onPress) {
-    return <View style={[styles.chip, { borderColor: theme.border, backgroundColor: theme.surface }]}>{content}</View>;
+    return <View style={[styles.chip, { borderColor: theme.border, backgroundColor: theme.surface }, theme.terminal && styles.terminalChip]}>{content}</View>;
   }
   return (
     <Pressable
@@ -683,6 +686,7 @@ export function Chip({
           borderColor: selected ? theme.green : theme.border,
           backgroundColor: selected ? theme.surfaceRaised : theme.surface,
         },
+        theme.terminal && styles.terminalChip,
       ]}
     >
       {content}
@@ -711,6 +715,14 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 8,
   },
+  terminalCard: {
+    borderRadius: 0,
+    shadowColor: '#33FF33',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+    elevation: 1,
+  },
   button: {
     minHeight: 44,
     paddingHorizontal: 14,
@@ -719,6 +731,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  terminalButton: {
+    borderRadius: 0,
+    shadowColor: '#33FF33',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.2,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  terminalOutline: { borderRadius: 0 },
+  terminalGlow: {
+    shadowColor: '#33FF33',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.28,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  terminalChip: { borderRadius: 0 },
   buttonDisabled: { opacity: 0.4 },
   pressed: { opacity: 0.7 },
   field: { gap: 6, flex: 1 },

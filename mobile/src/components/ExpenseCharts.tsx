@@ -130,13 +130,14 @@ export function CompositeBarChart({
         rows.map(item => (
           <View key={item.label} style={styles.barRow}>
             <AppText style={styles.barLabel} numberOfLines={1}>{item.label}</AppText>
-            <View style={[styles.barTrack, { backgroundColor: theme.surfaceRaised }]}>
+            <View style={[styles.barTrack, { backgroundColor: theme.surfaceRaised }, theme.terminal && styles.terminalBarTrack]}>
               <View
                 style={[
                   styles.barFill,
                   {
                     width: `${Math.max(3, (item.total / max) * 100)}%`,
                     backgroundColor: theme.green,
+                    ...(theme.terminal ? styles.terminalBarGlow : {}),
                   },
                 ]}
               />
@@ -161,6 +162,14 @@ const styles = StyleSheet.create({
     height: 10,
     borderRadius: 5,
     overflow: 'hidden',
+  },
+  terminalBarTrack: { borderRadius: 0 },
+  terminalBarGlow: {
+    shadowColor: '#33FF33',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.55,
+    shadowRadius: 4,
+    elevation: 2,
   },
   barFill: { height: '100%', borderRadius: 5 },
   barValue: { width: 74, textAlign: 'right', fontSize: 10 },

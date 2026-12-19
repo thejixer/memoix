@@ -1,5 +1,12 @@
 # Memoix Changelog
 
+## [1.0.12] - 2026/12/19
+
+### FIX
+
+- Keep the person description field visible while the keyboard is open.
+- Restore the Legacy theme's black terminal styling with vivid green accents, square controls, and subtle glow across shared UI, popups, and analytics.
+
 ## [1.0.11] - 2026/12/19
 
 ### FIX

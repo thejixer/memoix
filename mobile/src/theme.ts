@@ -31,17 +31,18 @@ export const themes = {
     statusBar: 'dark',
   },
   Legacy: {
-    background: '#050805',
-    surface: '#0A120B',
-    surfaceRaised: '#0E1A10',
-    border: '#1C5522',
-    green: '#39FF14',
-    greenSoft: '#9BFF8A',
-    muted: '#7E9B80',
+    background: '#000000',
+    surface: '#000000',
+    surfaceRaised: '#071007',
+    border: '#33FF33',
+    green: '#33FF33',
+    greenSoft: '#8CFF8C',
+    muted: '#39B839',
     danger: '#FF5E5E',
-    white: '#E8F7E8',
+    white: '#E8FFE8',
     black: '#000000',
     statusBar: 'light',
+    terminal: true,
   },
   Pink: {
     background: '#FFF1F6',
@@ -61,6 +62,7 @@ export const themes = {
 export type ThemePalette = (typeof themes)[ThemeName] & {
   font: string | undefined;
   fontBold: string | undefined;
+  terminal?: boolean;
 };
 
 export type ThemeContextValue = {

@@ -213,7 +213,7 @@ export default function PersonEditorScreen({
   };
 
   return (
-    <Page style={styles.page} onScroll={onScroll}>
+    <Page style={styles.page} keyboardAware onScroll={onScroll}>
       <Pressable onPress={onClose} style={styles.backButton}>
         <AppText accent>{direction === 'rtl' ? t('common.back') + ' ›' : '‹ ' + t('common.back')}</AppText>
       </Pressable>

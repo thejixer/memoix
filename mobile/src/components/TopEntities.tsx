@@ -23,6 +23,7 @@ export default function TopEntities({ tags, mentions, onSelect }: Props) {
         prefix="#"
         colors={colors}
         surface={theme.surfaceRaised}
+        terminal={theme.terminal}
         onSelect={onSelect}
       />
       <EntityRow
@@ -32,6 +33,7 @@ export default function TopEntities({ tags, mentions, onSelect }: Props) {
         colorOffset={10}
         colors={colors}
         surface={theme.surfaceRaised}
+        terminal={theme.terminal}
         onSelect={onSelect}
       />
     </View>
@@ -45,6 +47,7 @@ function EntityRow({
   colorOffset = 0,
   colors,
   surface,
+  terminal,
   onSelect,
 }: {
   emptyLabel: string;
@@ -53,6 +56,7 @@ function EntityRow({
   colorOffset?: number;
   colors: readonly string[];
   surface: string;
+  terminal?: boolean;
   onSelect?: (query: string) => void;
 }) {
   const { formatNumber } = useLocale();
@@ -65,6 +69,7 @@ function EntityRow({
             const chipStyle = [
               styles.entityChip,
               { backgroundColor: surface, borderColor: `${color}80` },
+              terminal && styles.terminalEntityChip,
             ];
             const text = (
               <AppText numberOfLines={1} style={[styles.entityText, { color }]}>
@@ -105,6 +110,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
   },
+  terminalEntityChip: { borderRadius: 0 },
   entityText: { fontSize: 10, lineHeight: 16 },
   usageCount: { fontSize: 9 },
   emptyEntityText: { fontSize: 9 },

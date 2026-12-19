@@ -46,7 +46,7 @@ export default function LocalizedDatePicker({
   return (
     <Modal transparent animationType="fade" onRequestClose={jumpOpen ? () => setJumpOpen(false) : onCancel} supportedOrientations={['portrait']}>
       <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <View accessibilityViewIsModal style={[styles.panel, { direction, backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View accessibilityViewIsModal style={[styles.panel, { direction, backgroundColor: theme.surface, borderColor: theme.border }, theme.terminal && styles.terminalPanel]}>
           <ScrollView keyboardShouldPersistTaps="handled" bounces={false} contentContainerStyle={styles.content}>
             <Text accessibilityRole="header" style={[styles.heading, { color: theme.white, writingDirection: direction, textAlign: 'left' }]}>{fallback ? `${label} (${t('calendar.gregorian')})` : label}</Text>
             {jumpOpen ? (
@@ -169,7 +169,7 @@ function PickerButton({ title, label, onPress, selected, disabled }: {
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, selected && { backgroundColor: theme.green }, (pressed || disabled) && styles.dimmed]}
+      style={({ pressed }) => [styles.button, theme.terminal && styles.terminalButton, selected && { backgroundColor: theme.green }, (pressed || disabled) && styles.dimmed]}
     >
       <Text style={[styles.buttonText, { color: selected ? theme.black : theme.green }]}>{title}</Text>
     </Pressable>
@@ -179,6 +179,7 @@ function PickerButton({ title, label, onPress, selected, disabled }: {
 const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: '#0009', justifyContent: 'center', padding: 18 },
   panel: { alignSelf: 'center', width: '100%', maxWidth: 420, maxHeight: '94%', borderWidth: 1, borderRadius: 16 },
+  terminalPanel: { borderRadius: 0, shadowColor: '#33FF33', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.16, shadowRadius: 5, elevation: 3 },
   content: { padding: 14, gap: 8 },
   heading: { fontSize: 17, fontWeight: '700' },
   navigation: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -189,6 +190,7 @@ const styles = StyleSheet.create({
   monthGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   monthCell: { width: '33.33%' },
   button: { minHeight: 44, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+  terminalButton: { borderRadius: 0 },
   buttonText: { textAlign: 'center', fontWeight: '600', fontSize: 13 },
   dimmed: { opacity: 0.4 },
   inputField: { flex: 1, gap: 4, minWidth: 0 },
