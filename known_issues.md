@@ -10,3 +10,13 @@ People can select text while creating or editing a note or expense, apply a high
 **Implemented:** The editor supports applying, recoloring, and removing selected ranges. New text typed inside a highlighted range inherits its color; changed text loses its mark while untouched ranges are preserved. Highlight colors are managed in Settings, and removing a palette color leaves existing highlights unchanged. Android uses a custom in-editor selection menu with color swatches, Copy, and Highlight; highlight bands render as a transparent-text overlay over the native editable field. Verify selection handles, band alignment, menu placement, and copying on a physical Android device.
 
 **References:** `mobile/src/components/MemoryEditor.tsx`, `mobile/src/components/EntityInput.tsx`, `mobile/src/components/MemoryCard.tsx`, `mobile/src/database.ts`.
+
+### Floating-point precision for extremely large expense amounts
+
+- **Priority:** Low
+- **Status:** wontfix
+- **Date added:** 2026-12-19
+
+SQLite stores expense amounts as `REAL`, so extremely large amounts near the editor's 15-digit integer limit may not preserve cents exactly. This is permanently ignored: amounts in that range are not realistic expenses for Memoix users, and values such as `9000000000.99` retain cent-level precision in practice.
+
+**References:** `mobile/src/components/MemoryEditor.tsx`, `mobile/src/database.ts`.
