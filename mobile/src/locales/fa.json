@@ -180,6 +180,7 @@
   "settings.personalize": "Memoix را به سلیقهٔ خود تنظیم کنید",
   "settings.appearance": "ظاهر",
   "settings.language": "زبان",
+  "settings.languageValue": "زبان: {language}",
   "settings.languageSaveFailed": "زبان ذخیره نشد",
   "settings.calendar": "تقویم",
   "calendar.gregorian": "میلادی",

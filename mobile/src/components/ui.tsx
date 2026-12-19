@@ -248,6 +248,7 @@ export function FloatingTextField({
       error={error}
       multiline={multiline}
       icon={icon}
+      allowTerminalGlow={Platform.OS !== 'android'}
     >
       <TextInput
         {...props}
@@ -292,6 +293,7 @@ export function FloatingFieldFrame({
   icon,
   compact = false,
   outlined = true,
+  allowTerminalGlow = true,
   labelOffset,
 }: {
   children: ReactNode;
@@ -303,6 +305,7 @@ export function FloatingFieldFrame({
   icon?: ReactNode;
   compact?: boolean;
   outlined?: boolean;
+  allowTerminalGlow?: boolean;
   labelOffset?: number;
 }) {
   const { theme } = useTheme();
@@ -343,7 +346,7 @@ export function FloatingFieldFrame({
           outlined && { backgroundColor: theme.surface, borderColor },
           outlined && focused && !hasError && styles.floatingOutlineFocused,
           theme.terminal && outlined && styles.terminalSquare,
-          theme.terminal && outlined && focused && !hasError && styles.terminalGlow,
+          theme.terminal && outlined && allowTerminalGlow && focused && !hasError && styles.terminalGlow,
         ]}
       >
         {icon ? (

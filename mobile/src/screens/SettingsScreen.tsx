@@ -30,6 +30,7 @@ export default function SettingsScreen() {
 	const { direction, formatDate, language, calendar, setCalendar, reloadLocale, setLanguage, t } = useLocale();
 	const weekDays = Array.from({ length: 7 }, (_, day) => formatDate(weekdayDate(day), { weekday: 'long' }));
 	const [busy, setBusy] = useState(false);
+	const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
 	const [weekStartMenuOpen, setWeekStartMenuOpen] = useState(false);
 	const [highlightPalette, setHighlightPalette] = useState<string[]>(DEFAULT_HIGHLIGHT_COLORS);
 	const [colorPickerOpen, setColorPickerOpen] = useState(false);
@@ -220,19 +221,28 @@ export default function SettingsScreen() {
 						<View style={[styles.preferenceDivider, { backgroundColor: theme.border }]} />
 						<View style={styles.preferenceRow}>
 							<AppText bold style={styles.preferenceLabel}>{t('settings.language')}</AppText>
-							<View style={styles.options}>
-								{supportedLanguages.map(option => (
-									<PreferenceChoice
-										key={option}
-										title={languages[option].name}
-										direction={languages[option].direction}
-										selected={option === language}
-										disabled={busy}
-										onPress={() => savePreference(() => setLanguage(option), 'settings.languageSaveFailed')}
-									/>
-								))}
-							</View>
+							<Pressable
+								accessibilityRole="button"
+								accessibilityLabel={t('settings.languageValue', { language: languages[language].name })}
+								accessibilityState={{ expanded: languageMenuOpen, disabled: busy }}
+								disabled={busy}
+								onPress={() => setLanguageMenuOpen(true)}
+								style={[styles.weekStartSelect, theme.terminal && styles.terminalSquare, { backgroundColor: theme.surface, borderColor: theme.border }]}
+							>
+								<AppText>{languages[language].name}</AppText>
+								<Svg width={16} height={16} viewBox="0 0 24 24" fill="none"><Path d="m6 9 6 6 6-6" stroke={theme.muted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+							</Pressable>
 						</View>
+						<Modal visible={languageMenuOpen} transparent animationType="fade" onRequestClose={() => setLanguageMenuOpen(false)}>
+							<Pressable style={[styles.selectOverlay, { direction }]} onPress={() => setLanguageMenuOpen(false)}>
+								<View style={[styles.selectMenu, theme.terminal && styles.terminalSquare, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+									{supportedLanguages.map(option => {
+										const selected = language === option;
+										return <Pressable key={option} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => { setLanguageMenuOpen(false); void savePreference(() => setLanguage(option), 'settings.languageSaveFailed'); }} style={[styles.selectOption, selected && { backgroundColor: theme.surfaceRaised }]}><AppText accent={selected} bold={selected}>{languages[option].name}</AppText></Pressable>;
+									})}
+								</View>
+							</Pressable>
+						</Modal>
 						<View style={[styles.preferenceDivider, { backgroundColor: theme.border }]} />
 						<View style={styles.preferenceRow}>
 							<AppText bold style={styles.preferenceLabel}>{t('settings.calendar')}</AppText>

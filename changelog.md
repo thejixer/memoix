@@ -1,5 +1,15 @@
 # Memoix Changelog
 
+## [1.0.15] - 2026/12/19
+
+### ADD
+
+- Add German language support with a localized settings picker and German date, number, and expense amount formatting.
+
+### FIX
+
+- Prevent focused Legacy floating text inputs from using glow elevation on Android, which could interfere with opening the keyboard.
+
 ## [1.0.14] - 2026/12/19
 
 ### FIX

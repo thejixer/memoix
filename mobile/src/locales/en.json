@@ -180,6 +180,7 @@
   "settings.personalize": "Personalize your Memoix experience",
   "settings.appearance": "APPEARANCE",
   "settings.language": "Language",
+  "settings.languageValue": "Language: {language}",
   "settings.languageSaveFailed": "Could not save language",
   "settings.calendar": "Calendar",
   "calendar.gregorian": "Gregorian",

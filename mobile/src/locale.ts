@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import { Calendar, calendarParts, readCalendar } from './calendar';
 import en from './locales/en.json';
 import fa from './locales/fa.json';
+import de from './locales/de.json';
 
 export type Message = keyof typeof en;
 export type Direction = 'ltr' | 'rtl';
@@ -10,6 +11,7 @@ type Values = Record<string, string | number>;
 export const languages = {
   en: { name: 'English', locale: 'en', direction: 'ltr', messages: en },
   fa: { name: 'فارسی', locale: 'fa-IR-u-ca-gregory-nu-arabext', direction: 'rtl', messages: fa },
+  de: { name: 'Deutsch', locale: 'de-DE', direction: 'ltr', messages: de },
 } satisfies Record<string, {
   name: string;
   locale: string;
@@ -35,6 +37,7 @@ export async function readLocalePreferences(getSetting: (key: string) => Promise
 const shamsiMonths = {
   en: ['Farvardin', 'Ordibehesht', 'Khordad', 'Tir', 'Mordad', 'Shahrivar', 'Mehr', 'Aban', 'Azar', 'Dey', 'Bahman', 'Esfand'],
   fa: ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'],
+  de: ['Farvardin', 'Ordibehesht', 'Khordad', 'Tir', 'Mordad', 'Shahrivar', 'Mehr', 'Aban', 'Azar', 'Dey', 'Bahman', 'Esfand'],
 };
 
 export function createLocale(language: Language, calendar: Calendar = 'gregorian') {
@@ -170,8 +173,8 @@ export function displayAmount(value: string, language: Language) {
   const decimalIndex = value.indexOf('.');
   const whole = decimalIndex === -1 ? value : value.slice(0, decimalIndex);
   const fraction = decimalIndex === -1 ? undefined : value.slice(decimalIndex + 1);
-  const separator = language === 'fa' ? '٬' : ',';
-  const decimal = language === 'fa' ? '٫' : '.';
+  const separator = language === 'fa' ? '٬' : language === 'de' ? '.' : ',';
+  const decimal = language === 'fa' ? '٫' : language === 'de' ? ',' : '.';
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, separator);
   const display = fraction === undefined ? grouped : `${grouped}${decimal}${fraction.replace(/\./g, decimal)}`;
   return language === 'fa' ? display.replace(/[0-9]/g, digit => persianDigits[Number(digit)]) : display;

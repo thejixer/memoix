@@ -285,6 +285,7 @@ export default function EntityInput({
         floatLabel={Boolean(floatingLabel && label)}
         focused={focused}
         outlined={floatingLabel}
+        allowTerminalGlow={Platform.OS !== 'android'}
         labelOffset={38}
       >
         <View
