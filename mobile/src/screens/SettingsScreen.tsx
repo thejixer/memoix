@@ -283,54 +283,55 @@ export default function SettingsScreen() {
 				thumbColor={theme.surface}
 			/>
 		</View>
-		<View style={[styles.preferenceDivider, { backgroundColor: theme.border }]} />
-		<View style={styles.preferenceGroup}>
-			<AppText bold muted style={styles.groupLabel}>{t('settings.highlightColors')}</AppText>
-			<AppText muted>{t('settings.highlightRetention')}</AppText>
-			<View style={styles.highlightPalette}>
-				{highlightPalette.map(color => (
-					<View key={color} style={styles.paletteItem}>
-						<View style={[styles.paletteSwatch, { backgroundColor: color, borderColor: theme.border }]} />
-						<Pressable
-							accessibilityRole="button"
-							accessibilityLabel={t('settings.removeColor', { color })}
-							disabled={highlightPalette.length <= 1}
-							onPress={() => void updateHighlightPalette(highlightPalette.filter(item => item !== color))}
-							style={[styles.removeColorButton, { borderColor: theme.border, opacity: highlightPalette.length <= 1 ? 0.35 : 1 }]}
-						>
-							<AppText muted>×</AppText>
-						</Pressable>
-					</View>
-				))}
-			</View>
-			<Button title={t('settings.addColor')} secondary onPress={() => setColorPickerOpen(true)} />
-		</View>
-		<Modal visible={colorPickerOpen} transparent animationType="fade" onRequestClose={() => setColorPickerOpen(false)}>
-			<View style={[styles.selectOverlay, { direction }]}>
-				<Pressable style={StyleSheet.absoluteFill} onPress={() => setColorPickerOpen(false)} />
-				<View style={[styles.colorPicker, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-					<AppText bold accent>{t('settings.addHighlightColor')}</AppText>
-					<AppText muted>{t('settings.pickReadableColor')}</AppText>
-					<View style={styles.colorChoiceGrid}>
-						{createReadableColorChoices().filter(color => !highlightPalette.includes(color)).map(color => (
-							<Pressable
-								key={color}
-								accessibilityRole="button"
-								accessibilityLabel={t('settings.addColorValue', { color })}
-								onPress={() => {
-									void updateHighlightPalette([...highlightPalette, color]);
-									setColorPickerOpen(false);
-								}}
-								style={[styles.colorChoice, { backgroundColor: color, borderColor: theme.border }]}
-							/>
-						))}
-					</View>
-					<Pressable onPress={() => setColorPickerOpen(false)} style={styles.colorPickerDone}>
-						<AppText accent bold>{t('common.done')}</AppText>
-					</Pressable>
-				</View>
-			</View>
-		</Modal>
+					{highlightsEnabled ? (
+						<View style={styles.preferenceGroup}>
+							<AppText bold muted style={styles.groupLabel}>{t('settings.highlightColors')}</AppText>
+							<AppText muted>{t('settings.highlightRetention')}</AppText>
+							<View style={styles.highlightPalette}>
+								{highlightPalette.map(color => (
+									<View key={color} style={styles.paletteItem}>
+										<View style={[styles.paletteSwatch, { backgroundColor: color, borderColor: theme.border }]} />
+										<Pressable
+											accessibilityRole="button"
+											accessibilityLabel={t('settings.removeColor', { color })}
+											disabled={highlightPalette.length <= 1}
+											onPress={() => void updateHighlightPalette(highlightPalette.filter(item => item !== color))}
+											style={[styles.removeColorButton, { borderColor: theme.border, opacity: highlightPalette.length <= 1 ? 0.35 : 1 }]}
+										>
+											<AppText muted>×</AppText>
+										</Pressable>
+									</View>
+								))}
+							</View>
+							<Button title={t('settings.addColor')} secondary onPress={() => setColorPickerOpen(true)} />
+							<Modal visible={colorPickerOpen} transparent animationType="fade" onRequestClose={() => setColorPickerOpen(false)}>
+								<View style={[styles.selectOverlay, { direction }]}>
+									<Pressable style={StyleSheet.absoluteFill} onPress={() => setColorPickerOpen(false)} />
+									<View style={[styles.colorPicker, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+										<AppText bold accent>{t('settings.addHighlightColor')}</AppText>
+										<AppText muted>{t('settings.pickReadableColor')}</AppText>
+										<View style={styles.colorChoiceGrid}>
+											{createReadableColorChoices().filter(color => !highlightPalette.includes(color)).map(color => (
+												<Pressable
+													key={color}
+													accessibilityRole="button"
+													accessibilityLabel={t('settings.addColorValue', { color })}
+													onPress={() => {
+														void updateHighlightPalette([...highlightPalette, color]);
+														setColorPickerOpen(false);
+													}}
+													style={[styles.colorChoice, { backgroundColor: color, borderColor: theme.border }]}
+												/>
+											))}
+										</View>
+										<Pressable onPress={() => setColorPickerOpen(false)} style={styles.colorPickerDone}>
+											<AppText accent bold>{t('common.done')}</AppText>
+										</Pressable>
+									</View>
+								</View>
+							</Modal>
+						</View>
+					) : null}
 					</View>
 				) : null}
 			</Card>
@@ -432,11 +433,8 @@ export default function SettingsScreen() {
 						<AppText muted>
 							{t('about.thanks')}
 						</AppText>
-						<AppText muted>
-							{t('about.version', { version: Constants.expoConfig?.version ?? '—' })}
-						</AppText>
 						<View style={styles.contactRow}>
-							<AppText muted>Contact: </AppText>
+							<AppText muted>{t('about.contact')}</AppText>
 							<Pressable
 								accessibilityRole="link"
 								onPress={() => void openFeedbackEmail()}
@@ -446,6 +444,10 @@ export default function SettingsScreen() {
 								</AppText>
 							</Pressable>
 						</View>
+						<View style={[styles.preferenceDivider, { backgroundColor: theme.border }]} />
+						<AppText muted>
+							{t('about.version', { version: Constants.expoConfig?.version ?? '—' })}
+						</AppText>
 					</View>
 				) : null}
 			</Card>

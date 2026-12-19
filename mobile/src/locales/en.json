@@ -233,6 +233,7 @@
   "backup.choose": "Choose backup",
   "about.title": "ABOUT",
   "about.thanks": "Thanks for using Memoix! I hope it helps you keep your thoughts and memories organized. Have feedback or suggestions? I'd love to hear from you.",
+  "about.contact": "Contact:",
   "about.version": "Version {version}",
   "about.emailFailed": "Could not open email",
   "picker.previousMonth": "Previous month",

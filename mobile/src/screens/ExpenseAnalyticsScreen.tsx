@@ -54,6 +54,13 @@ export default function ExpenseAnalyticsScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      setFilters(getDefaultDateRange(weekStartsOn));
+      setSelectedDate(null);
+    }, [weekStartsOn]),
+  );
+
+  useFocusEffect(
+    useCallback(() => {
       let active = true;
       setLoading(true);
       setLoadingMore(false);

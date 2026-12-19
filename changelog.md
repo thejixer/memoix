@@ -1,5 +1,13 @@
 # Memoix Changelog
 
+## [1.0.11] - 2026/12/19
+
+### FIX
+
+- Reset Spend's date range to the current week whenever the screen is opened, using the configured first day of the week.
+- Keep text highlight controls together and hide the color palette when text highlighting is disabled.
+- Show the app version below Contact in Settings > About and translate the contact label in Persian.
+
 ## [1.0.10] - 2026/12/19
 
 ### ADD
