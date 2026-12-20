@@ -7,6 +7,7 @@ The documented product in this repository is an Expo mobile app in [`mobile/`](.
 ## What the app does
 
 - **Memories:** Create, edit, and delete notes and expenses. Entries have editable dates and times. On Android, selecting text in the editor opens an in-place menu with highlight colors, Copy, and Highlight; tapping a color applies it immediately, and tapping the same color again removes it from that selection. Android's system Cut/Copy/Paste toolbar also appears next to this menu, because hiding it clears the selection. Highlights can be turned off under Settings > Preferences > Text highlights; while off, the highlight menu and all highlight colors are hidden, and existing highlights are kept for when they are turned back on. Highlights also appear on memory cards and are included in backups. Switch between newest-first and oldest-first ordering in the main timeline and in linked-memory lists on person and tag pages; each list type keeps its own direction for the current screen session and starts newest first when reopened. Expense amounts must be non-negative and currently accept up to 15 integer digits and 2 decimal places. Whole-number amounts suit the intended use case; decimal input remains supported.
+- **Create-memory deep links:** Open `memoix://memory-editor?text=...` to start a new draft with the supplied text in the memory input. The input receives focus, and the user can edit the text, switch to an expense, add details, and save manually. Opening a link never saves the draft. An empty `text` value opens the blank create-memory page. Links can also update the draft when Memoix is already open. The `memoix://` scheme requires Memoix to be installed on the device; it does not provide an HTTPS browser fallback.
 - **Entity links:** Saving an entry extracts `#tags`, `@people`, and `&places` from its text and links them to entities in the database. Markers stay in the entry text. Names support Unicode letters, numbers, and underscores. People and tags can be browsed and edited; places are created from markers and used for filtering.
 - **Search and date filters:** Filter the timeline by date range and entity markers. This is not arbitrary full-text search. When a filter contains multiple markers, an entry must match all of them.
 - **People and tags:** Browse, search, create, and edit people and tags. A person can have a display name, mention key, description, birthdate, phone number, and avatar. Renaming a person or tag updates its marker in linked entries. Deleting one removes its entity links while leaving the entry text intact.
@@ -29,6 +30,17 @@ The app lock controls access through the app UI; it is not database encryption. 
 On Android, the app can save ZIP backups to a folder selected by the user. On iOS, it exports through the system share sheet. A restore validates database integrity, required tables, and schema version before replacing current data; it also keeps a temporary database copy to attempt recovery if replacement fails. SecureStore items such as the app lock preference are separate from the SQLite backup. Uninstalling the app or losing the device can remove local data that has not been backed up.
 
 ## Development
+
+### Open the create-memory page from another project
+
+Use the `memoix://memory-editor` route and URL-encode the text as the `text` query parameter. For example, in JavaScript:
+
+```js
+const text = 'Lunch with Sam — $18.50';
+const memoixUrl = `memoix://memory-editor?text=${encodeURIComponent(text)}`;
+```
+
+Open `memoixUrl` on a device with Memoix installed. Memoix opens a new memory draft with that text in the input and focuses the input. The user can edit the draft, switch it to an expense, add dates or other details, and save it from Memoix. Opening the link does not save anything automatically. `memoix://memory-editor?text=` opens the create-memory page with an empty input.
 
 ### Requirements
 

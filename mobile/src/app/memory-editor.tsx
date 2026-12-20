@@ -8,7 +8,8 @@ import { Memory } from '../domain';
 
 export default function MemoryEditorRoute() {
   const { t } = useLocale();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, text: textParam } = useLocalSearchParams<{ id?: string; text?: string | string[] }>();
+  const text = Array.isArray(textParam) ? textParam[0] : textParam;
   const router = useRouter();
   const [memory, setMemory] = useState<Memory | null>(null);
   const [loading, setLoading] = useState(Boolean(id));
@@ -16,7 +17,13 @@ export default function MemoryEditorRoute() {
 
   useEffect(() => {
     let active = true;
-    if (!id) return () => { active = false; };
+    setMemory(null);
+    setFailure(null);
+    if (!id) {
+      setLoading(false);
+      return () => { active = false; };
+    }
+    setLoading(true);
     getMemoryById(Number(id))
       .then(result => {
         if (active) setMemory(result);
@@ -54,8 +61,10 @@ export default function MemoryEditorRoute() {
 
   return (
     <MemoryEditor
-      key={memory?.id ?? 'new'}
+      key={memory?.id ?? `new:${text ?? ''}`}
       memory={memory}
+      initialContent={memory ? undefined : text}
+      autoFocus={!memory && text !== undefined}
       onClose={() => {
         if (memory) router.back();
         else router.replace('/');

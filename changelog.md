@@ -1,5 +1,11 @@
 # Memoix Changelog
 
+## [1.0.16] - 2026/12/20
+
+### ADD
+
+- Support `memoix://memory-editor?text=...` deep links to open a focused create-memory draft with supplied text, and document integration for other projects.
+
 ## [1.0.15] - 2026/12/19
 
 ### ADD

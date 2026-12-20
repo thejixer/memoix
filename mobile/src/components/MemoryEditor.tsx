@@ -20,17 +20,21 @@ import TabBar from './TabBar';
 
 type Props = {
   memory: Memory | null;
+  initialContent?: string;
+  autoFocus?: boolean;
   onClose: () => void;
 };
 
 export default function MemoryEditor({
   memory,
+  initialContent,
+  autoFocus = false,
   onClose,
 }: Props) {
   const { direction, language, t } = useLocale();
   const { theme, weekStartsOn } = useTheme();
   const [type, setType] = useState<MemoryType>(memory?.type ?? 'memo');
-  const [content, setContent] = useState(memory?.content ?? '');
+  const [content, setContent] = useState(memory?.content ?? initialContent ?? '');
   const [highlights, setHighlights] = useState<TextHighlight[]>(memory?.highlights ?? []);
   const [highlightPalette, setHighlightPalette] = useState(DEFAULT_HIGHLIGHT_COLORS);
   const [amount, setAmount] = useState(
@@ -220,6 +224,7 @@ export default function MemoryEditor({
                 label={t('memory.body')}
                 value={content}
                 onChangeText={setContent}
+                autoFocus={autoFocus}
                 highlights={highlights}
                 onHighlightsChange={setHighlights}
                 highlightPalette={highlightPalette}
@@ -260,6 +265,7 @@ export default function MemoryEditor({
                 label={t('memory.body')}
                 value={content}
                 onChangeText={setContent}
+                autoFocus={autoFocus}
                 highlights={highlights}
                 onHighlightsChange={setHighlights}
                 highlightPalette={highlightPalette}

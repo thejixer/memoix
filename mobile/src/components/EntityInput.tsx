@@ -29,6 +29,7 @@ type Props = {
   ) => Promise<EntitySuggestion[]>;
   multiline?: boolean;
   floatingLabel?: boolean;
+  autoFocus?: boolean;
   showMarkerDock?: boolean;
   onMarkerDockReady?: (dock: ReactNode | null) => void;
   onFocus?: () => void;
@@ -85,6 +86,7 @@ export default function EntityInput({
   loadSuggestions = getEntitySuggestions,
   multiline = false,
   floatingLabel = false,
+  autoFocus = false,
   showMarkerDock = true,
   onMarkerDockReady,
   onFocus,
@@ -348,6 +350,7 @@ export default function EntityInput({
             onBlur?.();
           }}
           multiline={multiline}
+          autoFocus={autoFocus}
           placeholder={t('editor.placeholder')}
           placeholderTextColor={theme.muted}
           selectionColor={theme.green}
