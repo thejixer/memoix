@@ -1,5 +1,16 @@
 # Memoix Changelog
 
+## [1.0.17] - 2026/12/20
+
+### ADD
+
+- Add an integration guide for sending text from other apps to Memoix and clarify the URL encoding example.
+- Track repository documentation by removing `docs/` from the ignore rules.
+
+### FIX
+
+- Avoid resetting memory editor state when route parameters change.
+
 ## [1.0.16] - 2026/12/20
 
 ### ADD
