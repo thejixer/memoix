@@ -11,28 +11,30 @@ export default function MemoryEditorRoute() {
   const { id, text: textParam } = useLocalSearchParams<{ id?: string; text?: string | string[] }>();
   const text = Array.isArray(textParam) ? textParam[0] : textParam;
   const router = useRouter();
-  const [memory, setMemory] = useState<Memory | null>(null);
-  const [loading, setLoading] = useState(Boolean(id));
-  const [failure, setFailure] = useState<Error | null>(null);
+  const [lookup, setLookup] = useState<{
+    id: string;
+    memory: Memory | null;
+    failure: Error | null;
+  } | null>(null);
+  const loading = Boolean(id && lookup?.id !== id);
+  const memory = id && lookup?.id === id ? lookup.memory : null;
+  const failure = id && lookup?.id === id ? lookup.failure : null;
 
   useEffect(() => {
     let active = true;
-    setMemory(null);
-    setFailure(null);
-    if (!id) {
-      setLoading(false);
-      return () => { active = false; };
-    }
-    setLoading(true);
+    if (!id) return () => { active = false; };
     getMemoryById(Number(id))
       .then(result => {
-        if (active) setMemory(result);
+        if (active) setLookup({ id, memory: result, failure: null });
       })
       .catch(error => {
-        if (active) setFailure(error instanceof Error ? error : new Error(String(error)));
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+        if (active) {
+          setLookup({
+            id,
+            memory: null,
+            failure: error instanceof Error ? error : new Error(String(error)),
+          });
+        }
       });
     return () => {
       active = false;
