@@ -1,5 +1,6 @@
 import { errorMessage, useLocale } from '../locale';
 import { useEffect, useState } from 'react';
+import * as Linking from 'expo-linking';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AppText, BackButton, Card, Page } from '../components/ui';
 import MemoryEditor from '../components/MemoryEditor';
@@ -9,7 +10,13 @@ import { Memory } from '../domain';
 export default function MemoryEditorRoute() {
   const { t } = useLocale();
   const { id, text: textParam } = useLocalSearchParams<{ id?: string; text?: string | string[] }>();
-  const text = Array.isArray(textParam) ? textParam[0] : textParam;
+  const routerText = Array.isArray(textParam) ? textParam[0] : textParam;
+  // Expo Router can cut deep-link text at an encoded "#", so read it from the raw URL.
+  const url = Linking.useLinkingURL();
+  const rawText = url?.includes('memory-editor?')
+    ? new URL(url).searchParams.get('text')
+    : null;
+  const text = routerText === undefined ? undefined : rawText ?? routerText;
   const router = useRouter();
   const [lookup, setLookup] = useState<{
     id: string;
