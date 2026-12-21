@@ -77,7 +77,7 @@ export default function LocalizedDatePicker({
             ) : (
               <>
                 <View style={styles.navigation}>
-                  <PickerButton title={rtl ? '›' : '‹'} label={t('picker.previousMonth')} disabled={year === 1 && month === 1} onPress={() => moveMonth(-1)} />
+                  <PickerButton monthNavigation title={rtl ? '›' : '‹'} label={t('picker.previousMonth')} disabled={year === 1 && month === 1} onPress={() => moveMonth(-1)} />
                   <PickerButton
                     title={heading}
                     label={t('common.labelValue', { label: t('picker.monthAndYear'), value: heading })}
@@ -87,7 +87,7 @@ export default function LocalizedDatePicker({
                       setJumpOpen(true);
                     }}
                   />
-                  <PickerButton title={rtl ? '‹' : '›'} label={t('picker.nextMonth')} disabled={year === maximum && month === 12} onPress={() => moveMonth(1)} />
+                  <PickerButton monthNavigation title={rtl ? '‹' : '›'} label={t('picker.nextMonth')} disabled={year === maximum && month === 12} onPress={() => moveMonth(1)} />
                 </View>
                 <View style={styles.gridRow}>
                   {Array.from({ length: 7 }, (_, index) => (
@@ -154,12 +154,13 @@ function YearInput({ label, value, onChange }: {
   );
 }
 
-function PickerButton({ title, label, onPress, selected, disabled }: {
+function PickerButton({ title, label, onPress, selected, disabled, monthNavigation }: {
   title: string;
   label?: string;
   onPress: () => void;
   selected?: boolean;
   disabled?: boolean;
+  monthNavigation?: boolean;
 }) {
   const { theme } = useTheme();
   return (
@@ -169,9 +170,9 @@ function PickerButton({ title, label, onPress, selected, disabled }: {
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, theme.terminal && styles.terminalButton, selected && { backgroundColor: theme.green }, (pressed || disabled) && styles.dimmed]}
+      style={({ pressed }) => [styles.button, monthNavigation && styles.monthNavigationButton, theme.terminal && styles.terminalButton, selected && { backgroundColor: theme.green }, (pressed || disabled) && styles.dimmed]}
     >
-      <Text style={[styles.buttonText, { color: selected ? theme.black : theme.green }]}>{title}</Text>
+      <Text style={[styles.buttonText, monthNavigation && styles.monthNavigationText, { color: selected ? theme.black : theme.green }]}>{title}</Text>
     </Pressable>
   );
 }
@@ -190,8 +191,10 @@ const styles = StyleSheet.create({
   monthGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   monthCell: { width: '33.33%' },
   button: { minHeight: 44, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+  monthNavigationButton: { minWidth: 48, minHeight: 48 },
   terminalButton: { borderRadius: 0 },
   buttonText: { textAlign: 'center', fontWeight: '600', fontSize: 13 },
+  monthNavigationText: { fontSize: 24, writingDirection: 'ltr' },
   dimmed: { opacity: 0.4 },
   inputField: { flex: 1, gap: 4, minWidth: 0 },
   input: { minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, textAlign: 'center', writingDirection: 'ltr' },

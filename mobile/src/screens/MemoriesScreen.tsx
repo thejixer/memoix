@@ -346,9 +346,7 @@ export default function MemoriesScreen({
 										onPress={() => showYear(heatmapYear - 1)}
 										hitSlop={8}
 									>
-										<AppText accent style={styles.yearArrow}>
-											{direction === 'rtl' ? '›' : '‹'}
-										</AppText>
+										<HeatmapYearArrow previous rtl={direction === 'rtl'} />
 									</Pressable>
 									<Pressable
 										accessibilityRole="button"
@@ -368,9 +366,7 @@ export default function MemoriesScreen({
 										onPress={() => showYear(heatmapYear + 1)}
 										hitSlop={8}
 									>
-										<AppText accent style={styles.yearArrow}>
-											{direction === 'rtl' ? '‹' : '›'}
-										</AppText>
+										<HeatmapYearArrow rtl={direction === 'rtl'} />
 									</Pressable>
 								</View>
 							</View>
@@ -395,6 +391,18 @@ export default function MemoriesScreen({
 				)}
 			</Page>
 		</View>
+	);
+}
+
+function HeatmapYearArrow({ previous = false, rtl }: { previous?: boolean; rtl: boolean }) {
+	const { theme } = useTheme();
+	if (!rtl) return <AppText accent style={styles.yearArrow}>{previous ? '‹' : '›'}</AppText>;
+
+	// Draw the arrows so bidirectional text rendering cannot mirror them.
+	return (
+		<Svg width={16} height={28} viewBox="0 0 16 28" accessible={false}>
+			<Path d={previous ? 'M5 7 L11 14 L5 21' : 'M11 7 L5 14 L11 21'} stroke={theme.green} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+		</Svg>
 	);
 }
 

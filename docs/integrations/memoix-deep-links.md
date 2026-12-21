@@ -14,7 +14,7 @@ The `text` query parameter is the draft content. Memoix opens the create-memory 
 
 Memoix currently reads one `text` parameter. If the link contains the parameter more than once, the route uses the first value. Send exactly one value.
 
-The receiver lives in `mobile/src/app/memory-editor.tsx`. It reads the parameter with Expo Router's `useLocalSearchParams` and passes the value to the memory editor as its initial content. Senders should use the URL format below and should not add their own extra encoding layer.
+The receiver lives in `mobile/src/app/memory-editor.tsx`. It reads the raw linking URL for a matching memory-editor link and parses its query with `URLSearchParams`. It falls back to Expo Router's `useLocalSearchParams` when no matching raw URL is available. The value becomes the editor's initial content. Senders should use the URL format below and should not add their own extra encoding layer.
 
 ## Build the URL as a query parameter
 
@@ -32,13 +32,11 @@ For example, the text `I just #shave-d #self_care` is serialized with each `#` e
 
 An unencoded `#` starts the URL fragment. For example, in `memoix://memory-editor?text=I just #shave-d`, the query value ends at `I just `; the rest is a fragment and is not part of `text`. This is URL syntax, so the receiver cannot reliably infer whether an unescaped fragment marker was intended as text.
 
-`URLSearchParams` safely serializes other query-sensitive content, including ampersands, plus signs, question marks, Unicode, and line breaks. Let it encode the complete value. There is a receiver edge case for text containing a literal percent sign followed by two hexadecimal characters, described below.
+`URLSearchParams` also serializes ampersands, plus signs, question marks, Unicode, and line breaks. Let it encode the complete value.
 
-### Known percent-sequence edge case
+### Percent sequences
 
-In the installed Expo Router version, query parsing uses `URLSearchParams`, then `useLocalSearchParams` calls `decodeURIComponent` on the parsed value. That second decoding step can change text that looks like a percent escape. For example, a draft containing the literal text `%2F` can arrive as `/`. A plain percent sign such as `50%` does not form a valid escape and is left alone.
-
-The existing sender-side URL round-trip check cannot catch this: it checks `URLSearchParams` without passing the result through Memoix's route parameter handling. If an integration may send literal percent-escape-looking text, add a receiver-level regression case and resolve the extra decoding before treating the handoff as lossless. Avoid adding a sender-specific extra encoding layer as an undocumented workaround; it would make the contract depend on this receiver implementation detail.
+A literal value such as `%2F` is serialized as `%252F`. The receiver parses matching raw links directly to avoid an extra decoding step. When the raw link is unavailable, the router fallback may still decode percent sequences again. Verify this case at the editor input on each supported platform.
 
 ## Open the link from the sender
 
@@ -70,7 +68,7 @@ An `openURL` success means the operating system accepted the request; it does no
 1. Build the URL with `URLSearchParams` and set exactly one `text` value.
 2. Round-trip the parameter with `new URLSearchParams(query).get('text')` and compare it with the original string.
 3. Include a fixture such as `I just #shave-d #self_care & @home + 50%\nnext line` so the test covers hashes, ampersand, plus, percent, and a line break.
-4. Include a separate literal `%2F` fixture and check it at the Memoix route/input boundary, not only through `URLSearchParams`. It currently exposes the receiver edge case described above.
+4. Include a separate literal `%2F` fixture and check that it reaches the Memoix editor unchanged, including when the app is already open.
 5. On a device with Memoix installed, open the link while Memoix is closed and while it is already running. Confirm the input shows the complete original text and is focused.
 6. Open a link with `text=` and confirm it opens a blank create-memory editor.
 7. Test with Memoix unavailable (or simulate an `openURL` rejection). Confirm the sender displays a useful error and keeps the source content available.

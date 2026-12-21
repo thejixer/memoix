@@ -1,5 +1,16 @@
 # Memoix Changelog
 
+## [1.0.18] - 2026/12/21
+
+### ADD
+
+- Add agent workflow documentation and research notes on backup encryption and Moon+ Reader highlights.
+
+### FIX
+
+- Preserve encoded characters in memory-editor deep links by reading the raw URL.
+- Enlarge date picker month navigation targets and correct Persian heatmap year arrows.
+
 ## [1.0.17] - 2026/12/20
 
 ### ADD
