@@ -48,8 +48,8 @@ export function Page({
   const { direction } = useLocale();
   const insets = useSafeAreaInsets();
   const safeAreaPadding = {
-    paddingTop: header ? 16 : 16 + insets.top,
-    paddingBottom: 16 + insets.bottom,
+    paddingTop: header ? 12 : 16 + insets.top,
+    paddingBottom: footer ? 0 : 16 + insets.bottom,
   };
   const content = scroll ? (
     <ScrollView
@@ -441,45 +441,46 @@ export function DateField({
   onChange,
   onOpen,
   mode = 'date',
-  compact = false,
   weekStartsOn = 0,
 }: {
   label: string;
   value: Date;
   onChange: (date: Date) => void;
   onOpen?: () => void;
-  mode?: 'date' | 'datetime' | 'time';
-  compact?: boolean;
+  mode?: 'date' | 'time';
   weekStartsOn?: number;
 }) {
   const { formatDate, t } = useLocale();
+  const { theme } = useTheme();
   const [open, setOpen] = useState(false);
   const display = mode === 'time'
     ? formatDate(value, { hour: '2-digit', minute: '2-digit' })
-    : formatDate(value, mode === 'datetime' ? { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' } : undefined);
+    : formatDate(value, { year: 'numeric', month: 'short', day: 'numeric' });
   const selectValue = (date: Date) => {
     setOpen(false);
     onChange(date);
   };
 
   return (
-    <View style={[styles.field, compact && styles.compactExpenseDateField]}>
-      <FloatingFieldFrame label={label} floatLabel focused={open} compact={compact}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('common.labelValue', { label, value: display })}
-          accessibilityState={{ expanded: open }}
-          style={styles.datePickerButton}
-          onPress={() => {
-            onOpen?.();
-            setOpen(true);
-          }}
-        >
-          <AppText numberOfLines={compact ? 1 : undefined} style={compact && styles.compactExpenseDateText}>
-            {display}
-          </AppText>
-        </Pressable>
-      </FloatingFieldFrame>
+    <View style={styles.entryDate}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('common.labelValue', { label, value: display })}
+        accessibilityState={{ expanded: open }}
+        style={styles.entryDateButton}
+        onPress={() => {
+          onOpen?.();
+          setOpen(true);
+        }}
+      >
+        <Svg width={17} height={17} viewBox="0 0 24 24" fill="none">
+          <Path d={mode === 'time'
+            ? 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2'
+            : 'M7 3v4m10-4v4M3 10h18M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2Z'}
+            stroke={theme.green} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+        <AppText muted={!open} accent={open} style={styles.entryDateText}>{display}</AppText>
+      </Pressable>
       {open && (mode === 'time' ? (
         <DateTimePicker
           value={value}
@@ -880,8 +881,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   kpiValue: { fontSize: 16 },
-  compactExpenseDateField: { gap: 6 },
-  compactExpenseDateText: { fontSize: 10 },
+  entryDate: { maxWidth: '100%' },
+  entryDateButton: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 7 },
+  entryDateText: { flexShrink: 1, fontSize: 14 },
   input: {
     minHeight: 46,
     borderWidth: 1,

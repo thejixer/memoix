@@ -13,8 +13,9 @@ export default function HighlightedText({
   text,
   highlights,
   backgroundOnly = false,
+  padHighlights = true,
   ...props
-}: Omit<TextProps, 'children'> & { text: string; highlights: readonly TextHighlight[]; backgroundOnly?: boolean }) {
+}: Omit<TextProps, 'children'> & { text: string; highlights: readonly TextHighlight[]; backgroundOnly?: boolean; padHighlights?: boolean }) {
   return (
     <Text {...props}>
       {splitHighlightedText(text, highlights).map((segment, index) => (
@@ -25,7 +26,7 @@ export default function HighlightedText({
             color: backgroundOnly ? 'transparent' : getHighlightTextColor(segment.color),
           } : undefined}
         >
-          {segment.color && !backgroundOnly ? `\u200A${segment.text}\u200A` : segment.text}
+          {segment.color && !backgroundOnly && padHighlights ? `\u200A${segment.text}\u200A` : segment.text}
         </Text>
       ))}
     </Text>

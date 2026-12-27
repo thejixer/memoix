@@ -1,5 +1,6 @@
 import { displayAmount, errorMessage, normalizeAmount, useLocale } from '../locale';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePreventRemove } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 import {
@@ -7,10 +8,8 @@ import {
   Keyboard,
   Platform,
   PanResponder,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
   Pressable,
-  ScrollViewInstance,
+  TextInput,
   StyleSheet,
   View,
 } from 'react-native';
@@ -19,7 +18,18 @@ import { deleteMemory, getHighlightPalette, saveMemory } from '../database';
 import { useTheme } from '../theme';
 import { DEFAULT_HIGHLIGHT_COLORS, trimHighlights } from '../textHighlights';
 import EntityInput, { EntityMarkerControls, EntityMarkerDock } from './EntityInput';
-import { AppText, Button, DateField, FloatingTextField, Page } from './ui';
+import { AppText, DateField, Page } from './ui';
+
+function subscribeToKeyboard(update: () => void) {
+  const show = Keyboard.addListener('keyboardDidShow', update);
+  const hide = Keyboard.addListener('keyboardDidHide', update);
+  return () => {
+    show.remove();
+    hide.remove();
+  };
+}
+
+const keyboardVisible = () => Keyboard.isVisible();
 
 type Props = {
   memory: Memory | null;
@@ -55,14 +65,11 @@ export default function MemoryEditor({
       setType((direction === 'rtl' ? gesture.dx > 0 : gesture.dx < 0) ? 'expense' : 'memo');
     },
   }), [direction]);
-  const [keyboardEditingMemory, setKeyboardEditingMemory] = useState(false);
+  const { bottom } = useSafeAreaInsets();
+  const keyboardOpen = useSyncExternalStore(subscribeToKeyboard, keyboardVisible, () => false);
+  const [writing, setWriting] = useState(false);
+  const showMarkers = writing && keyboardOpen;
   const markerControls = useRef<EntityMarkerControls>(null);
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  const memoryInputOffset = useRef(0);
-  const scrollOffset = useRef(0);
-  const restoreScrollOffset = useRef(0);
-  const memoryInputFocused = useRef(false);
-  const memoryKeyboardIsOpen = useRef(false);
   const [initialDraft] = useState(() => JSON.stringify([type, content, highlights, amount, occurredAt.getTime()]));
   const [allowRemoval, setAllowRemoval] = useState(false);
   const dirty = JSON.stringify([type, content, highlights, amount, occurredAt.getTime()]) !== initialDraft ||
@@ -98,48 +105,6 @@ export default function MemoryEditor({
       active = false;
     };
   }, []);
-
-  useEffect(() => {
-    const showSubscription = Keyboard.addListener('keyboardDidShow', event => {
-      if (!memoryInputFocused.current) return;
-      Keyboard.scheduleLayoutAnimation(event);
-      memoryKeyboardIsOpen.current = true;
-      setKeyboardEditingMemory(true);
-      requestAnimationFrame(() => {
-        scrollRef.current?.scrollTo({ y: memoryInputOffset.current, animated: true });
-      });
-    });
-    const hideSubscription = Keyboard.addListener('keyboardDidHide', event => {
-      Keyboard.scheduleLayoutAnimation(event);
-      setKeyboardEditingMemory(false);
-      if (!memoryKeyboardIsOpen.current) return;
-      memoryKeyboardIsOpen.current = false;
-      requestAnimationFrame(() => {
-        scrollRef.current?.scrollTo({ y: restoreScrollOffset.current, animated: true });
-      });
-    });
-    return () => {
-      showSubscription.remove();
-      hideSubscription.remove();
-    };
-  }, []);
-
-  const handleMemoryFocus = () => {
-    restoreScrollOffset.current = scrollOffset.current;
-    memoryInputFocused.current = true;
-    setKeyboardEditingMemory(true);
-  };
-
-  const handleMemoryBlur = () => {
-    memoryInputFocused.current = false;
-    setKeyboardEditingMemory(false);
-  };
-
-  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (!keyboardEditingMemory) {
-      scrollOffset.current = event.nativeEvent.contentOffset.y;
-    }
-  };
 
   const close = () => {
     if (!saving) finishNavigation();
@@ -202,148 +167,132 @@ export default function MemoryEditor({
   };
 
   const square = theme.terminal && styles.square;
-  const header = (
-    <View style={[styles.header, { borderBottomColor: theme.border, backgroundColor: theme.surface }]}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('common.close')}
-        onPress={close}
-        style={[styles.closeButton, square]}
-      >
-        <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-          <Path d="m6 6 12 12M18 6 6 18" stroke={theme.white} strokeWidth={1.8} strokeLinecap="round" />
-        </Svg>
-      </Pressable>
-      <AppText bold numberOfLines={1} style={styles.title}>
-        {memory ? t('memory.editTitle') : t('memory.createTitle')}
-      </AppText>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled: saving }}
-        disabled={saving}
-        onPress={submit}
-        style={({ pressed }) => [styles.saveButton, square, { backgroundColor: theme.green, opacity: pressed || saving ? 0.7 : 1 }]}
-      >
-        <AppText bold style={{ color: themeName === 'Pink' ? theme.black : theme.background }}>{saving ? t('memory.saving') : t('common.save')}</AppText>
-      </Pressable>
-    </View>
-  );
-
+  const saveColor = themeName === 'Pink' ? theme.black : theme.background;
   return (
     <Page
-      style={styles.page}
       keyboardAware
-      header={header}
-      scrollRef={scrollRef}
-      onScroll={handleScroll}
-      footer={keyboardEditingMemory ? (
-        <View style={[styles.keyboardAccessory, { backgroundColor: theme.surface }]}>
-          <EntityMarkerDock onSelect={marker => markerControls.current?.insertMarker(marker)} />
-        </View>
-      ) : null}
-    >
-      <View accessibilityRole="tablist" {...modeSwipe.panHandlers}
-        style={[styles.modeSwitch, square, { backgroundColor: theme.surfaceRaised, borderColor: theme.border }]}>
-        {(['memo', 'expense'] as const).map(mode => {
-          const selected = type === mode;
-          return (
-            <Pressable
-              key={mode}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
-              onPress={() => setType(mode)}
-              style={[styles.mode, square, selected && { backgroundColor: theme.surface, borderColor: theme.green }]}
-            >
-              <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
-                <Path
-                  d={mode === 'memo'
-                    ? 'M6 3h10l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm3 8h7M9 15h7'
-                    : 'M4 7h15a2 2 0 0 1 2 2v10H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12v3m4 5h-5a2 2 0 0 0 0 4h5'}
-                  stroke={selected ? theme.green : theme.muted}
-                  strokeWidth={1.7}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
+      style={styles.page}
+      header={
+        <View style={styles.top}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')}
+            disabled={saving} onPress={close} style={styles.icon}>
+            <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+              <Path d="m6 6 12 12M18 6 6 18" stroke={theme.white} strokeWidth={1.8} strokeLinecap="round" />
+            </Svg>
+          </Pressable>
+          <View accessibilityRole="tablist" {...modeSwipe.panHandlers}
+            style={[styles.switch, square, { backgroundColor: theme.surfaceRaised }]}>
+            {(['memo', 'expense'] as const).map(mode => {
+              const selected = type === mode;
+              return (
+                <Pressable key={mode} accessibilityRole="tab" accessibilityState={{ selected }}
+                  onPress={() => setType(mode)}
+                  style={[styles.mode, square, selected && { backgroundColor: theme.green + '20' }]}>
+                  <AppText bold={selected} accent={selected} muted={!selected} style={styles.modeText}>
+                    {mode === 'memo' ? t('memory.memoLabel') : t('memory.expenseLabel')}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
+          {memory ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={t('memory.delete')}
+              disabled={saving} onPress={remove} style={styles.icon}>
+              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+                <Path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"
+                  stroke={theme.danger} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
               </Svg>
-              <AppText bold accent={selected}>{mode === 'memo' ? t('memory.memoLabel') : t('memory.expenseLabel')}</AppText>
             </Pressable>
-          );
-        })}
-      </View>
-      {type === 'expense' ? (
-        <View style={[styles.panel, square, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <FloatingTextField
-            label={t('memory.amount')}
+          ) : <View style={styles.icon} />}
+        </View>
+      }
+      footer={
+        <View style={[styles.actions, { paddingBottom: keyboardOpen ? 8 : bottom + 12 }]}>
+          {showMarkers && (
+            <EntityMarkerDock onSelect={marker => markerControls.current?.insertMarker(marker)} />
+          )}
+          <Pressable accessibilityRole="button" accessibilityLabel={t('common.save')}
+            accessibilityState={{ disabled: saving, busy: saving }} disabled={saving} onPress={submit}
+            style={({ pressed }) => [styles.save, !showMarkers && styles.fill, square,
+              { backgroundColor: theme.green, opacity: pressed || saving ? 0.7 : 1 }]}>
+            <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
+              <Path d="m4.5 12 5 5 10-10" stroke={saveColor} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+            </Svg>
+            <AppText bold style={[styles.saveText, { color: saveColor }]}>
+              {saving ? t('memory.saving') : t('common.save')}
+            </AppText>
+          </Pressable>
+        </View>
+      }
+    >
+      <View style={[styles.sheet, { backgroundColor: theme.surface, borderColor: theme.border },
+        theme.terminal && styles.terminalSheet]}>
+        <View style={[styles.when, { borderBottomColor: theme.border }]}>
+          <DateField label={t('common.date')} value={occurredAt} mode="date" weekStartsOn={weekStartsOn}
+            onOpen={Keyboard.dismiss} onChange={setOccurredAt} />
+          <DateField label={t('common.time')} value={occurredAt} mode="time" onOpen={Keyboard.dismiss}
+            onChange={date => {
+              const next = new Date(occurredAt);
+              next.setHours(date.getHours(), date.getMinutes());
+              setOccurredAt(next);
+            }} />
+        </View>
+        {type === 'expense' && (
+          <TextInput
+            accessibilityLabel={t('memory.amount')}
+            keyboardType="decimal-pad"
             value={displayAmount(amount, language)}
             onChangeText={value => setAmount(normalizeAmount(value))}
-            keyboardType="decimal-pad"
             placeholder={displayAmount('0.00', language)}
-            style={styles.amountInput}
+            placeholderTextColor={theme.muted}
+            selectionColor={theme.green}
+            style={[styles.amount, { color: theme.green, fontFamily: theme.font, direction }]}
           />
-        </View>
-      ) : null}
-      <View style={styles.writing} onLayout={event => { memoryInputOffset.current = event.nativeEvent.layout.y; }}>
+        )}
         <EntityInput
+          multiline
+          markerControlsRef={markerControls}
           label={t('memory.notesLabel')}
-          placeholder={t('memory.writePlaceholder')}
           value={content}
           onChangeText={setContent}
           autoFocus={autoFocus}
           highlights={highlights}
           onHighlightsChange={setHighlights}
           highlightPalette={highlightPalette}
-          multiline
-          editor
-          showMarkerDock={false}
-          onFocus={handleMemoryFocus}
-          onBlur={handleMemoryBlur}
-          onInputPress={() => setKeyboardEditingMemory(true)}
+          onFocus={() => setWriting(true)}
+          onBlur={() => setWriting(false)}
         />
-        <AppText muted style={styles.helper}>{t('memory.markerHint')}</AppText>
       </View>
-      <View style={[styles.panel, square, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        <AppText bold style={styles.panelTitle}>{t('memory.details')}</AppText>
-        <View style={styles.dateFields}>
-          <View style={styles.dateField}>
-            <DateField weekStartsOn={weekStartsOn} label={t('common.date')} value={occurredAt}
-              onOpen={Keyboard.dismiss} onChange={date => setOccurredAt(date)} mode="date" />
-          </View>
-          <View style={styles.dateField}>
-            <DateField weekStartsOn={weekStartsOn} label={t('common.time')} value={occurredAt}
-              onChange={date => {
-                const next = new Date(occurredAt);
-                next.setHours(date.getHours(), date.getMinutes());
-                setOccurredAt(next);
-              }} onOpen={Keyboard.dismiss} mode="time" />
-          </View>
-        </View>
-      </View>
-      {memory ? <Button title={t('memory.delete')} onPress={remove} danger disabled={saving} /> : null}
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { gap: 18 },
-  header: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
-  title: { flex: 1, fontSize: 19, lineHeight: 26 },
-  saveButton: { minHeight: 44, paddingHorizontal: 18, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
+  page: { flexGrow: 1, paddingHorizontal: 14 },
+  fill: { flex: 1 },
   square: { borderRadius: 0 },
-  modeSwitch: { flexDirection: 'row', borderWidth: 1, padding: 4, borderRadius: 16, gap: 4 },
-  mode: {
-    flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 8, borderRadius: 12, borderWidth: 1, borderColor: 'transparent',
+  top: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 8, paddingTop: 8, gap: 6,
   },
-  panel: { padding: 14, gap: 10, borderWidth: 1, borderRadius: 16 },
-  panelTitle: { fontSize: 16, lineHeight: 22 },
-  amountInput: { fontSize: 24, lineHeight: 30, minHeight: 54 },
-  writing: { gap: 6 },
-  dateFields: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  dateField: { flex: 1, minWidth: 0 },
-  keyboardAccessory: { paddingHorizontal: 8, paddingVertical: 4 },
-  helper: { fontSize: 12, lineHeight: 17 },
+  icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  switch: { flex: 1, maxWidth: 268, flexDirection: 'row', padding: 3, borderRadius: 16 },
+  mode: { flex: 1, minHeight: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  modeText: { fontSize: 15, lineHeight: 21, textAlign: 'center' },
+  sheet: { flexGrow: 1, borderRadius: 20, paddingHorizontal: 6 },
+  terminalSheet: { borderWidth: 1, borderRadius: 0 },
+  when: {
+    marginHorizontal: 12, paddingVertical: 4, flexDirection: 'row', flexWrap: 'wrap',
+    justifyContent: 'space-between', alignItems: 'center', columnGap: 8, borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  amount: {
+    marginHorizontal: 12, paddingVertical: 6, minHeight: 54, fontSize: 30,
+    fontWeight: '700', fontVariant: ['tabular-nums'], textAlign: 'left',
+  },
+  actions: { paddingTop: 10, paddingHorizontal: 14, gap: 12, flexDirection: 'row', alignItems: 'center' },
+  save: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    paddingHorizontal: 18, minHeight: 48, borderRadius: 15, flexShrink: 1,
+  },
+  saveText: { fontSize: 16, lineHeight: 22, flexShrink: 1 },
 });

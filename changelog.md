@@ -1,5 +1,17 @@
 # Memoix Changelog
 
+## [1.0.24] - 2026/12/27
+
+### ADD
+
+- Give memos and expenses a larger writing area with editable date and time above the text. Keep Save at the bottom, beside the marker shortcuts while typing.
+- Show matching tags, people, and places in a scrollable row. Update the README and remove redundant editor text in English, German, and Persian.
+
+### FIX
+
+- Reconnect the keyboard shortcuts so tapping a marker inserts it at the cursor or replaces selected text.
+- Match the editor’s font size, line spacing, and padding when displaying highlights on wrapped text.
+
 ## [1.0.23] - 2026/12/27
 
 ### ADD

@@ -4,6 +4,7 @@ import {
   Alert,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -21,26 +22,23 @@ import { AppText, FloatingFieldFrame } from './ui';
 
 type Props = {
   label?: string;
-  placeholder?: string;
-  editor?: boolean;
   value: string;
   onChangeText: (value: string) => void;
   loadSuggestions?: (
     marker: '#' | '@' | '&',
     query: string,
   ) => Promise<EntitySuggestion[]>;
-  multiline?: boolean;
   floatingLabel?: boolean;
   autoFocus?: boolean;
-  showMarkerDock?: boolean;
-  markerControlsRef?: RefObject<EntityMarkerControls | null>;
   onFocus?: () => void;
   onBlur?: () => void;
-  onInputPress?: () => void;
   highlights?: TextHighlight[];
   onHighlightsChange?: (highlights: TextHighlight[]) => void;
   highlightPalette?: string[];
-};
+} & (
+  | { multiline: true; markerControlsRef: RefObject<EntityMarkerControls | null> }
+  | { multiline?: false; markerControlsRef?: never }
+);
 
 export type EntityMarkerControls = { insertMarker: (marker: '#' | '@' | '&') => void };
 
@@ -86,19 +84,15 @@ function findCaretLine(
 
 export default function EntityInput({
   label,
-  placeholder,
-  editor = false,
   value,
   onChangeText,
   loadSuggestions = getEntitySuggestions,
   multiline = false,
   floatingLabel = false,
   autoFocus = false,
-  showMarkerDock = true,
   markerControlsRef,
   onFocus,
   onBlur,
-  onInputPress,
   highlights = [],
   onHighlightsChange,
   highlightPalette = [],
@@ -129,7 +123,6 @@ export default function EntityInput({
   const [inputFrameWidth, setInputFrameWidth] = useState(0);
   const [inputScrollY, setInputScrollY] = useState(0);
   const [inputScrollX, setInputScrollX] = useState(0);
-  const [suggestionBoxHeight, setSuggestionBoxHeight] = useState(0);
   const [textLines, setTextLines] = useState<TextLayoutEvent['nativeEvent']['lines']>([]);
   const [caretPrefixWidth, setCaretPrefixWidth] = useState(0);
   const tokenAtCursor = selection.start === selection.end
@@ -140,10 +133,7 @@ export default function EntityInput({
   const suggestionKey = marker ? `${marker}${suggestionQuery}` : '';
   const suggestions =
     loadedSuggestions.key === suggestionKey ? loadedSuggestions.items : [];
-  const caret = multiline ? findCaretLine(textLines, value, selection.end) : null;
-  const suggestionsHeight = suggestionBoxHeight || suggestions.length * 39;
-  const caretY = caret ? 10 + caret.line.y + caret.line.height - inputScrollY : 0;
-  const caretPrefix = multiline ? caret?.prefix ?? '' : value.slice(0, selection.end);
+  const caretPrefix = multiline ? '' : value.slice(0, selection.end);
   const suggestionsWidth = Math.min(inputFrameWidth, 260);
   const textStartInset = multiline ? 12 : floatingLabel ? 26 : 38;
   const textEndInset = 12;
@@ -156,13 +146,10 @@ export default function EntityInput({
     return direction === 'rtl' ? inputFrameWidth - width - left : left;
   };
   const suggestionsStart = getMenuStart(getTextX(caretPrefixWidth) - 24, suggestionsWidth, 0);
-  const suggestionsTop = multiline
-    ? Math.max(0, Math.min(caretY, inputFrameHeight - suggestionsHeight))
-    : inputFrameHeight + 6;
   const selectionStart = Math.min(selection.start, selection.end);
   const selectionEnd = Math.max(selection.start, selection.end);
   const hasTextSelection = multiline && selectionEnd > selectionStart;
-  const selectionAnchor = multiline ? findCaretLine(textLines, value, selectionStart) : null;
+  const selectionAnchor = Platform.OS === 'android' && hasTextSelection ? findCaretLine(textLines, value, selectionStart) : null;
   const selectionAnchorY = selectionAnchor ? 10 + selectionAnchor.line.y - inputScrollY : 0;
   const selectionPrefix = selectionAnchor?.prefix ?? '';
   const androidSelectionKey = `${selectionStart}:${selectionEnd}`;
@@ -275,264 +262,272 @@ export default function EntityInput({
     inputRef.current?.focus();
   };
 
-  return (
-    <View style={styles.container}>
-      {!floatingLabel && label ? <AppText muted style={styles.label}>{label}</AppText> : null}
-      <FloatingFieldFrame
-        label={floatingLabel ? label : undefined}
-        floatLabel={Boolean(floatingLabel && label)}
-        focused={focused}
-        outlined={floatingLabel}
-        allowTerminalGlow={Platform.OS !== 'android'}
-        labelOffset={38}
-      >
-        <View
-          onLayout={event => {
-            setInputFrameHeight(event.nativeEvent.layout.height);
-            setInputFrameWidth(event.nativeEvent.layout.width);
-          }}
+  const input = (
+    <View
+      onLayout={event => {
+        setInputFrameHeight(event.nativeEvent.layout.height);
+        setInputFrameWidth(event.nativeEvent.layout.width);
+      }}
+      style={[
+        styles.inputFrame,
+        floatingLabel && styles.floatingSearchFrame,
+        theme.terminal && styles.terminalSquare,
+        multiline && styles.writingArea,
+      ]}
+    >
+      {Platform.OS !== 'android' && multiline && highlightsEnabled && highlights.length > 0 ? (
+        <HighlightedText
+          accessible={false}
+          pointerEvents="none"
+          padHighlights={false}
+          text={value || ' '}
+          highlights={highlights}
           style={[
-            styles.inputFrame,
-            floatingLabel && styles.floatingSearchFrame,
-            theme.terminal && styles.terminalSquare,
-            multiline && {
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-            },
-            multiline && styles.multilineFrame,
-            editor && !theme.terminal && styles.editorFrame,
-            editor && focused && { borderColor: theme.green },
-            theme.terminal && styles.terminalSquare,
-          ]}
-        >
-        {Platform.OS !== 'android' && multiline && highlightsEnabled && highlights.length > 0 ? (
-          <HighlightedText
-            accessible={false}
-            pointerEvents="none"
-            text={value || ' '}
-            highlights={highlights}
-            style={[
-              styles.highlightMirror,
-              bidiStyle,
-              { fontFamily: theme.font, color: theme.terminal ? theme.green : theme.white },
-              { transform: [{ translateX: -inputScrollX }, { translateY: -inputScrollY }] },
-            ]}
-          />
-        ) : null}
-        <TextInput
-          ref={inputRef}
-          accessibilityLabel={label ?? t('editor.placeholder')}
-          value={value}
-          onChangeText={changeText}
-          selection={selection}
-          onSelectionChange={event => {
-            const nextSelection = event.nativeEvent.selection;
-            const nextStart = Math.min(nextSelection.start, nextSelection.end);
-            const nextEnd = Math.max(nextSelection.start, nextSelection.end);
-            if (`${nextStart}:${nextEnd}` !== androidSelectionKey) {
-              setDismissedAndroidSelection(null);
-            }
-            setSelection(nextSelection);
-            setShowHighlightPalette(false);
-          }}
-          onScroll={event => {
-            setInputScrollY(event.nativeEvent.contentOffset.y);
-            setInputScrollX(event.nativeEvent.contentOffset.x);
-          }}
-          onFocus={() => {
-            setFocused(true);
-            onFocus?.();
-          }}
-          onPressIn={onInputPress}
-          onBlur={() => {
-            setFocused(false);
-            onBlur?.();
-          }}
-          multiline={multiline}
-          autoFocus={autoFocus}
-          placeholder={placeholder ?? t('editor.placeholder')}
-          placeholderTextColor={theme.muted}
-          selectionColor={theme.green}
-          autoCapitalize="sentences"
-          style={[
-            styles.input,
-            theme.terminal && styles.terminalSquare,
-            {
-              color: multiline && highlightsEnabled && highlights.length > 0 && Platform.OS !== 'android'
-                ? 'transparent'
-                : theme.terminal ? theme.green : theme.white,
-              backgroundColor: multiline ? 'transparent' : theme.surface,
-              borderColor: multiline ? 'transparent' : theme.border,
-              fontFamily: theme.font,
-            },
-            !multiline && styles.searchInput,
-            floatingLabel && styles.floatingSearchInput,
-            multiline && styles.multiline,
-            editor && styles.editorInput,
+            styles.highlightMirror,
+            styles.writingText,
             bidiStyle,
+            { fontFamily: theme.font, color: theme.terminal ? theme.green : theme.white },
+            { transform: [{ translateX: -inputScrollX }, { translateY: -inputScrollY }] },
           ]}
         />
-        {Platform.OS === 'android' && multiline && highlightsEnabled && highlights.length > 0 ? (
-          <HighlightedText
-            accessible={false}
-            pointerEvents="none"
-            backgroundOnly
-            text={value || ' '}
-            highlights={highlights}
-            style={[
-              styles.highlightMirror,
-              bidiStyle,
-              { fontFamily: theme.font, color: '#00000001' },
-              { transform: [{ translateX: -inputScrollX }, { translateY: -inputScrollY }] },
-            ]}
-          />
-        ) : null}
-        {multiline ? (
-          <Text
-            accessible={false}
-            pointerEvents="none"
-            onTextLayout={event => setTextLines(event.nativeEvent.lines)}
-            style={[styles.caretMirror, bidiStyle, { fontFamily: theme.font }]}
-          >
-            {value || ' '}
-          </Text>
-        ) : null}
+      ) : null}
+      <TextInput
+        ref={inputRef}
+        accessibilityLabel={label ?? t('editor.placeholder')}
+        value={value}
+        onChangeText={changeText}
+        selection={selection}
+        onSelectionChange={event => {
+          const nextSelection = event.nativeEvent.selection;
+          const nextStart = Math.min(nextSelection.start, nextSelection.end);
+          const nextEnd = Math.max(nextSelection.start, nextSelection.end);
+          if (`${nextStart}:${nextEnd}` !== androidSelectionKey) {
+            setDismissedAndroidSelection(null);
+          }
+          setSelection(nextSelection);
+          setShowHighlightPalette(false);
+        }}
+        onScroll={event => {
+          setInputScrollY(event.nativeEvent.contentOffset.y);
+          setInputScrollX(event.nativeEvent.contentOffset.x);
+        }}
+        onFocus={() => {
+          setFocused(true);
+          onFocus?.();
+        }}
+        onBlur={() => {
+          setFocused(false);
+          onBlur?.();
+        }}
+        multiline={multiline}
+        autoFocus={autoFocus}
+        placeholder={multiline ? label : t('editor.placeholder')}
+        placeholderTextColor={theme.muted}
+        selectionColor={theme.green}
+        autoCapitalize="sentences"
+        style={[
+          styles.input,
+          theme.terminal && styles.terminalSquare,
+          {
+            color: multiline && highlightsEnabled && highlights.length > 0 && Platform.OS !== 'android'
+              ? 'transparent'
+              : theme.terminal ? theme.green : theme.white,
+            backgroundColor: multiline ? 'transparent' : theme.surface,
+            borderColor: multiline ? 'transparent' : theme.border,
+            fontFamily: theme.font,
+          },
+          !multiline && styles.searchInput,
+          floatingLabel && styles.floatingSearchInput,
+          multiline && styles.multiline,
+          multiline && styles.writingText,
+          bidiStyle,
+        ]}
+      />
+      {Platform.OS === 'android' && multiline && highlightsEnabled && highlights.length > 0 ? (
+        <HighlightedText
+          accessible={false}
+          pointerEvents="none"
+          backgroundOnly
+          text={value || ' '}
+          highlights={highlights}
+          style={[
+            styles.highlightMirror,
+            styles.writingText,
+            bidiStyle,
+            { fontFamily: theme.font, color: '#00000001' },
+            { transform: [{ translateX: -inputScrollX }, { translateY: -inputScrollY }] },
+          ]}
+        />
+      ) : null}
+      {Platform.OS === 'android' && multiline && hasTextSelection ? (
+        <Text
+          accessible={false}
+          pointerEvents="none"
+          onTextLayout={event => setTextLines(event.nativeEvent.lines)}
+          style={[styles.caretMirror, styles.writingText, bidiStyle, { fontFamily: theme.font }]}
+        >
+          {value || ' '}
+        </Text>
+      ) : null}
+      {!multiline && <Text
+        accessible={false}
+        pointerEvents="none"
+        numberOfLines={1}
+        onLayout={event => setCaretPrefixWidth(event.nativeEvent.layout.width)}
+        style={[styles.caretWidthMirror, { fontFamily: theme.font }]}
+      >
+        {caretPrefix || ' '}
+      </Text>}
+      {Platform.OS === 'android' && multiline && selectionAnchor ? (
         <Text
           accessible={false}
           pointerEvents="none"
           numberOfLines={1}
-          onLayout={event => setCaretPrefixWidth(event.nativeEvent.layout.width)}
-          style={[styles.caretWidthMirror, { fontFamily: theme.font }]}
+          onLayout={event => setSelectionPrefixWidth(event.nativeEvent.layout.width)}
+          style={[styles.caretWidthMirror, styles.writingText, { fontFamily: theme.font }]}
         >
-          {caretPrefix || ' '}
+          {selectionPrefix || ' '}
         </Text>
-        {Platform.OS === 'android' && multiline && selectionAnchor ? (
-          <Text
-            accessible={false}
-            pointerEvents="none"
-            numberOfLines={1}
-            onLayout={event => setSelectionPrefixWidth(event.nativeEvent.layout.width)}
-            style={[styles.caretWidthMirror, { fontFamily: theme.font }]}
-          >
-            {selectionPrefix || ' '}
-          </Text>
-        ) : null}
-        {multiline && showMarkerDock ? (
-          <EntityMarkerDock onSelect={insertMarker} />
-        ) : null}
-        {!multiline ? (
-          <View pointerEvents="none" style={[styles.searchIcon, floatingLabel && styles.floatingSearchIcon]}>
-            <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-              <Circle cx={10.8} cy={10.8} r={6.3} stroke={theme.muted} strokeWidth={2} />
-              <Path d="m15.5 15.5 5 5" stroke={theme.muted} strokeWidth={2} strokeLinecap="round" />
-            </Svg>
-          </View>
-        ) : null}
-        {suggestions.length > 0 && (
-          <View
-            style={[
-              styles.suggestions,
-              theme.terminal && styles.terminalSquare,
-              {
-                top: suggestionsTop,
-                start: suggestionsStart,
-                width: suggestionsWidth,
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-              },
-            ]}
-            onLayout={event => setSuggestionBoxHeight(event.nativeEvent.layout.height)}
-          >
-            {suggestions.map(item => (
+      ) : null}
+      {!multiline ? (
+        <View pointerEvents="none" style={[styles.searchIcon, floatingLabel && styles.floatingSearchIcon]}>
+          <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+            <Circle cx={10.8} cy={10.8} r={6.3} stroke={theme.muted} strokeWidth={2} />
+            <Path d="m15.5 15.5 5 5" stroke={theme.muted} strokeWidth={2} strokeLinecap="round" />
+          </Svg>
+        </View>
+      ) : null}
+      {!multiline && suggestions.length > 0 && (
+        <View
+          style={[
+            styles.suggestions,
+            theme.terminal && styles.terminalSquare,
+            {
+              top: inputFrameHeight + 6,
+              start: suggestionsStart,
+              width: suggestionsWidth,
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+            },
+          ]}
+        >
+          {suggestions.map(item => (
+            <Pressable
+              key={item.token}
+              onPress={() => select(item.token)}
+              style={[styles.suggestion, { borderBottomColor: theme.border }]}
+            >
+              <AppText accent>{item.label}</AppText>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      {showAndroidHighlightMenu && highlightPalette.length > 0 ? (
+        <View
+          accessibilityRole="menu"
+          style={[
+            styles.androidHighlightMenu,
+            theme.terminal && styles.terminalSquare,
+            {
+              top: highlightMenuTop,
+              start: highlightMenuStart,
+              width: highlightMenuWidth,
+              backgroundColor: theme.surfaceRaised,
+              borderColor: theme.border,
+            },
+          ]}
+        >
+          <View style={styles.androidSwatches}>
+            {highlightPalette.map(color => (
               <Pressable
-                key={item.token}
-                onPress={() => select(item.token)}
-                style={[styles.suggestion, { borderBottomColor: theme.border }]}
+                key={color}
+                accessibilityRole="button"
+                accessibilityLabel={t('editor.highlightWithColor', { color })}
+                onPress={() => {
+                  lastUsedHighlightColor.current = color;
+                  const covered = normalizeHighlights(highlights, value.length)
+                    .filter(item => item.end > selectionStart && item.start < selectionEnd);
+                  const fullySameColor = covered.length > 0 &&
+                    covered[0].start <= selectionStart &&
+                    covered[covered.length - 1].end >= selectionEnd &&
+                    covered.every((item, index) => item.color === color &&
+                      (index === 0 || covered[index - 1].end === item.start));
+                  onHighlightsChange?.(fullySameColor
+                    ? removeHighlight(highlights, selectionStart, selectionEnd, value.length)
+                    : applyHighlight(highlights, selectionStart, selectionEnd, color, value.length));
+                  setDismissedAndroidSelection(androidSelectionKey);
+                }}
+                style={styles.androidSwatchHitArea}
               >
-                <AppText accent>{item.label}</AppText>
+                <View style={[styles.androidSwatch, theme.terminal && styles.terminalSquare, { backgroundColor: color }]} />
               </Pressable>
             ))}
           </View>
-        )}
-        {showAndroidHighlightMenu && highlightPalette.length > 0 ? (
-          <View
-            accessibilityRole="menu"
-            style={[
-              styles.androidHighlightMenu,
-              theme.terminal && styles.terminalSquare,
-              {
-                top: highlightMenuTop,
-                start: highlightMenuStart,
-                width: highlightMenuWidth,
-                backgroundColor: theme.surfaceRaised,
-                borderColor: theme.border,
-              },
-            ]}
-          >
-            <View style={styles.androidSwatches}>
-              {highlightPalette.map(color => (
-                <Pressable
-                  key={color}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('editor.highlightWithColor', { color })}
-                  onPress={() => {
-                    lastUsedHighlightColor.current = color;
-                    const covered = normalizeHighlights(highlights, value.length)
-                      .filter(item => item.end > selectionStart && item.start < selectionEnd);
-                    const fullySameColor = covered.length > 0 &&
-                      covered[0].start <= selectionStart &&
-                      covered[covered.length - 1].end >= selectionEnd &&
-                      covered.every((item, index) => item.color === color &&
-                        (index === 0 || covered[index - 1].end === item.start));
-                    onHighlightsChange?.(fullySameColor
-                      ? removeHighlight(highlights, selectionStart, selectionEnd, value.length)
-                      : applyHighlight(highlights, selectionStart, selectionEnd, color, value.length));
-                    setDismissedAndroidSelection(androidSelectionKey);
-                  }}
-                  style={styles.androidSwatchHitArea}
-                >
-                  <View style={[styles.androidSwatch, theme.terminal && styles.terminalSquare, { backgroundColor: color }]} />
-                </Pressable>
-              ))}
-            </View>
-            <View style={[styles.androidMenuActions, { borderTopColor: theme.border }]}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('editor.copySelection')}
-                onPress={async () => {
-                  try {
-                    const Clipboard = await import('expo-clipboard');
-                    await Clipboard.setStringAsync(value.slice(selectionStart, selectionEnd));
-                    setDismissedAndroidSelection(androidSelectionKey);
-                  } catch (error) {
-                    Alert.alert(t('editor.copyFailed'), errorMessage(error, t));
-                  }
-                }}
-                style={styles.androidMenuAction}
-              >
-                <AppText bold>{t('editor.copy')}</AppText>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={selectionHasHighlight ? t('editor.removeSelectionHighlight') : t('editor.highlightSelection')}
-                onPress={() => {
-                  if (selectionHasHighlight) {
-                    onHighlightsChange?.(removeHighlight(highlights, selectionStart, selectionEnd, value.length));
-                  } else {
-                    const color = lastUsedHighlightColor.current ?? highlightPalette[0];
-                    if (color) onHighlightsChange?.(applyHighlight(highlights, selectionStart, selectionEnd, color, value.length));
-                  }
+          <View style={[styles.androidMenuActions, { borderTopColor: theme.border }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('editor.copySelection')}
+              onPress={async () => {
+                try {
+                  const Clipboard = await import('expo-clipboard');
+                  await Clipboard.setStringAsync(value.slice(selectionStart, selectionEnd));
                   setDismissedAndroidSelection(androidSelectionKey);
-                }}
-                style={styles.androidMenuAction}
-              >
-                <AppText bold accent>{selectionHasHighlight ? t('editor.removeHighlight') : t('editor.highlight')}</AppText>
-              </Pressable>
-            </View>
+                } catch (error) {
+                  Alert.alert(t('editor.copyFailed'), errorMessage(error, t));
+                }
+              }}
+              style={styles.androidMenuAction}
+            >
+              <AppText bold>{t('editor.copy')}</AppText>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={selectionHasHighlight ? t('editor.removeSelectionHighlight') : t('editor.highlightSelection')}
+              onPress={() => {
+                if (selectionHasHighlight) {
+                  onHighlightsChange?.(removeHighlight(highlights, selectionStart, selectionEnd, value.length));
+                } else {
+                  const color = lastUsedHighlightColor.current ?? highlightPalette[0];
+                  if (color) onHighlightsChange?.(applyHighlight(highlights, selectionStart, selectionEnd, color, value.length));
+                }
+                setDismissedAndroidSelection(androidSelectionKey);
+              }}
+              style={styles.androidMenuAction}
+            >
+              <AppText bold accent>{selectionHasHighlight ? t('editor.removeHighlight') : t('editor.highlight')}</AppText>
+            </Pressable>
           </View>
-        ) : null}
         </View>
-      </FloatingFieldFrame>
+      ) : null}
+    </View>
+  );
+
+  return (
+    <View style={[styles.container, multiline && styles.fill]}>
+      {!multiline && !floatingLabel && label ? <AppText muted style={styles.label}>{label}</AppText> : null}
+      {multiline ? input : (
+        <FloatingFieldFrame
+          label={floatingLabel ? label : undefined}
+          floatLabel={Boolean(floatingLabel && label)}
+          focused={focused}
+          outlined={floatingLabel}
+          allowTerminalGlow={Platform.OS !== 'android'}
+          labelOffset={38}
+        >
+          {input}
+        </FloatingFieldFrame>
+      )}
+      {multiline && focused && suggestions.length > 0 && (
+        <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false}
+          style={styles.suggestionStrip} contentContainerStyle={styles.matches}>
+          {suggestions.map(item => (
+            <Pressable key={item.token} accessibilityRole="button" onPress={() => select(item.token)}
+              style={[styles.match, theme.terminal && styles.terminalSquare, { backgroundColor: theme.surfaceRaised }]}>
+              <AppText accent>{item.label}</AppText>
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
       {Platform.OS !== 'android' && (hasTextSelection || (showHighlightPalette && pendingHighlightSelection)) && highlightsEnabled && onHighlightsChange ? (
         <View style={[styles.highlightActions, theme.terminal && styles.terminalSquare, { borderColor: theme.border, backgroundColor: theme.surface }]}>
           {!showHighlightPalette ? (
@@ -587,11 +582,11 @@ export function EntityMarkerDock({
   const { t } = useLocale();
   const { theme } = useTheme();
   return (
-    <View style={[styles.markerDock, { backgroundColor: theme.surface, borderTopColor: theme.border }]}>
+    <View style={styles.markerDock}>
       {([
-        { marker: '#', label: t('editor.tag'), accessibilityLabel: t('editor.insertTag') },
-        { marker: '@', label: t('editor.person'), accessibilityLabel: t('editor.insertPerson') },
-        { marker: '&', label: t('editor.place'), accessibilityLabel: t('editor.insertPlace') },
+        { marker: '#', accessibilityLabel: t('editor.insertTag') },
+        { marker: '@', accessibilityLabel: t('editor.insertPerson') },
+        { marker: '&', accessibilityLabel: t('editor.insertPlace') },
       ] as const).map(item => (
         <Pressable
           key={item.marker}
@@ -603,13 +598,11 @@ export function EntityMarkerDock({
             theme.terminal && styles.terminalSquare,
             {
               backgroundColor: pressed ? theme.surface : theme.surfaceRaised,
-              borderColor: theme.border,
               opacity: pressed ? 0.78 : 1,
             },
           ]}
         >
           <AppText bold accent style={styles.markerSymbol}>{item.marker}</AppText>
-          <AppText muted style={styles.markerLabel}>{item.label}</AppText>
         </Pressable>
       ))}
     </View>
@@ -628,15 +621,15 @@ const styles = StyleSheet.create({
     end: 0,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    minHeight: 280,
-    fontSize: 14,
-    lineHeight: 20,
     textAlignVertical: 'top',
   },
   floatingSearchFrame: { flex: 1, minWidth: 0 },
-  multilineFrame: { borderWidth: 1, borderRadius: 6 },
-  editorFrame: { borderRadius: 14 },
-  editorInput: { minHeight: 180, fontSize: 16, lineHeight: 24, padding: 14 },
+  fill: { flexGrow: 1 },
+  writingArea: { flexGrow: 1, minHeight: 112, overflow: 'hidden' },
+  writingText: { fontSize: 17, lineHeight: 26 },
+  suggestionStrip: { flexGrow: 0, flexShrink: 0 },
+  matches: { paddingHorizontal: 6, paddingBottom: 6, gap: 6 },
+  match: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 12 },
   input: {
     borderWidth: 1,
     borderRadius: 6,
@@ -658,7 +651,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   multiline: {
-    minHeight: 280,
+    ...StyleSheet.absoluteFill,
     textAlignVertical: 'top',
     borderWidth: 0,
   },
@@ -667,8 +660,6 @@ const styles = StyleSheet.create({
     top: 10,
     start: 12,
     end: 12,
-    fontSize: 14,
-    lineHeight: 20,
     opacity: 0,
   },
   caretWidthMirror: {
@@ -679,14 +670,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     opacity: 0,
   },
-  markerDock: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 4,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
+  markerDock: { flex: 1, minWidth: 144, flexDirection: 'row', gap: 6 },
   highlightActions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -723,18 +707,8 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   androidMenuAction: { paddingHorizontal: 9, minHeight: 36, justifyContent: 'center' },
-  markerButton: {
-    flex: 1,
-    minHeight: 44,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 5,
-    borderWidth: 1,
-    borderRadius: 12,
-  },
-  markerSymbol: { fontSize: 18, lineHeight: 22 },
-  markerLabel: { fontSize: 11, letterSpacing: 0 },
+  markerButton: { flex: 1, minHeight: 46, justifyContent: 'center', alignItems: 'center', borderRadius: 14 },
+  markerSymbol: { fontSize: 21, lineHeight: 26 },
   suggestions: {
     position: 'absolute',
 
