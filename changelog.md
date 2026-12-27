@@ -1,5 +1,15 @@
 # Memoix Changelog
 
+## [1.0.23] - 2026/12/27
+
+### ADD
+
+- Redesign the shared memo and expense editor with themed controls, a prominent expense amount, and a Details panel. Preserve drafts when switching types and confirm before discarding changes.
+
+### FIX
+
+- Dock the tag, person, and place shortcuts above the keyboard while writing, including when switching entry types or reopening the keyboard.
+
 ## [1.0.22] - 2026/12/27
 
 ### ADD

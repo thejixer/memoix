@@ -31,6 +31,7 @@ export function Page({
   style,
   onScroll,
   footer,
+  header,
   keyboardAware = false,
   scrollRef,
 }: {
@@ -39,6 +40,7 @@ export function Page({
   style?: StyleProp<ViewStyle>;
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   footer?: ReactNode;
+  header?: ReactNode;
   keyboardAware?: boolean;
   scrollRef?: RefObject<ScrollViewInstance | null>;
 }) {
@@ -46,7 +48,7 @@ export function Page({
   const { direction } = useLocale();
   const insets = useSafeAreaInsets();
   const safeAreaPadding = {
-    paddingTop: 16 + insets.top,
+    paddingTop: header ? 16 : 16 + insets.top,
     paddingBottom: 16 + insets.bottom,
   };
   const content = scroll ? (
@@ -65,6 +67,7 @@ export function Page({
   );
   const page = (
     <View style={[styles.page, { backgroundColor: theme.background, direction }]}>
+      {header ? <View style={{ paddingTop: insets.top }}>{header}</View> : null}
       {content}
       {footer}
     </View>
@@ -436,6 +439,7 @@ export function DateField({
   label,
   value,
   onChange,
+  onOpen,
   mode = 'date',
   compact = false,
   weekStartsOn = 0,
@@ -443,6 +447,7 @@ export function DateField({
   label: string;
   value: Date;
   onChange: (date: Date) => void;
+  onOpen?: () => void;
   mode?: 'date' | 'datetime' | 'time';
   compact?: boolean;
   weekStartsOn?: number;
@@ -465,7 +470,10 @@ export function DateField({
           accessibilityLabel={t('common.labelValue', { label, value: display })}
           accessibilityState={{ expanded: open }}
           style={styles.datePickerButton}
-          onPress={() => setOpen(true)}
+          onPress={() => {
+            onOpen?.();
+            setOpen(true);
+          }}
         >
           <AppText numberOfLines={compact ? 1 : undefined} style={compact && styles.compactExpenseDateText}>
             {display}

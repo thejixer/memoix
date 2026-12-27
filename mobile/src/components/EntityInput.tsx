@@ -1,5 +1,5 @@
 import { errorMessage, textDirection, useLocale } from '../locale';
-import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { RefObject, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
   Alert,
   Platform,
@@ -21,6 +21,8 @@ import { AppText, FloatingFieldFrame } from './ui';
 
 type Props = {
   label?: string;
+  placeholder?: string;
+  editor?: boolean;
   value: string;
   onChangeText: (value: string) => void;
   loadSuggestions?: (
@@ -31,13 +33,16 @@ type Props = {
   floatingLabel?: boolean;
   autoFocus?: boolean;
   showMarkerDock?: boolean;
-  onMarkerDockReady?: (dock: ReactNode | null) => void;
+  markerControlsRef?: RefObject<EntityMarkerControls | null>;
   onFocus?: () => void;
   onBlur?: () => void;
+  onInputPress?: () => void;
   highlights?: TextHighlight[];
   onHighlightsChange?: (highlights: TextHighlight[]) => void;
   highlightPalette?: string[];
 };
+
+export type EntityMarkerControls = { insertMarker: (marker: '#' | '@' | '&') => void };
 
 function findTokenAtCursor(value: string, cursor: number) {
   const safeCursor = Math.max(0, Math.min(cursor, value.length));
@@ -81,6 +86,8 @@ function findCaretLine(
 
 export default function EntityInput({
   label,
+  placeholder,
+  editor = false,
   value,
   onChangeText,
   loadSuggestions = getEntitySuggestions,
@@ -88,9 +95,10 @@ export default function EntityInput({
   floatingLabel = false,
   autoFocus = false,
   showMarkerDock = true,
-  onMarkerDockReady,
+  markerControlsRef,
   onFocus,
   onBlur,
+  onInputPress,
   highlights = [],
   onHighlightsChange,
   highlightPalette = [],
@@ -235,13 +243,7 @@ export default function EntityInput({
     changeText(nextValue);
     inputRef.current?.focus();
   }, [changeText, selection, value]);
-  const insertMarkerRef = useRef(insertMarker);
-  useEffect(() => {
-    insertMarkerRef.current = insertMarker;
-  }, [insertMarker]);
-  const handleMarkerPress = useCallback((inserted: '#' | '@' | '&') => {
-    insertMarkerRef.current(inserted);
-  }, []);
+  useImperativeHandle(markerControlsRef, () => ({ insertMarker }), [insertMarker]);
 
   const openHighlightPalette = () => {
     setPendingHighlightSelection({ start: selectionStart, end: selectionEnd });
@@ -273,12 +275,6 @@ export default function EntityInput({
     inputRef.current?.focus();
   };
 
-  useEffect(() => {
-    if (!multiline || !onMarkerDockReady) return;
-    onMarkerDockReady(<EntityMarkerDock onSelect={handleMarkerPress} />);
-    return () => onMarkerDockReady(null);
-  }, [handleMarkerPress, multiline, onMarkerDockReady]);
-
   return (
     <View style={styles.container}>
       {!floatingLabel && label ? <AppText muted style={styles.label}>{label}</AppText> : null}
@@ -304,6 +300,8 @@ export default function EntityInput({
               borderColor: theme.border,
             },
             multiline && styles.multilineFrame,
+            editor && !theme.terminal && styles.editorFrame,
+            editor && focused && { borderColor: theme.green },
             theme.terminal && styles.terminalSquare,
           ]}
         >
@@ -345,13 +343,14 @@ export default function EntityInput({
             setFocused(true);
             onFocus?.();
           }}
+          onPressIn={onInputPress}
           onBlur={() => {
             setFocused(false);
             onBlur?.();
           }}
           multiline={multiline}
           autoFocus={autoFocus}
-          placeholder={t('editor.placeholder')}
+          placeholder={placeholder ?? t('editor.placeholder')}
           placeholderTextColor={theme.muted}
           selectionColor={theme.green}
           autoCapitalize="sentences"
@@ -369,6 +368,7 @@ export default function EntityInput({
             !multiline && styles.searchInput,
             floatingLabel && styles.floatingSearchInput,
             multiline && styles.multiline,
+            editor && styles.editorInput,
             bidiStyle,
           ]}
         />
@@ -600,6 +600,7 @@ export function EntityMarkerDock({
           onPress={() => onSelect(item.marker)}
           style={({ pressed }) => [
             styles.markerButton,
+            theme.terminal && styles.terminalSquare,
             {
               backgroundColor: pressed ? theme.surface : theme.surfaceRaised,
               borderColor: theme.border,
@@ -634,6 +635,8 @@ const styles = StyleSheet.create({
   },
   floatingSearchFrame: { flex: 1, minWidth: 0 },
   multilineFrame: { borderWidth: 1, borderRadius: 6 },
+  editorFrame: { borderRadius: 14 },
+  editorInput: { minHeight: 180, fontSize: 16, lineHeight: 24, padding: 14 },
   input: {
     borderWidth: 1,
     borderRadius: 6,
@@ -677,11 +680,11 @@ const styles = StyleSheet.create({
     opacity: 0,
   },
   markerDock: {
-    minHeight: 40,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 0,
-    padding: 0,
+    gap: 6,
+    paddingVertical: 4,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   highlightActions: {
@@ -722,15 +725,16 @@ const styles = StyleSheet.create({
   androidMenuAction: { paddingHorizontal: 9, minHeight: 36, justifyContent: 'center' },
   markerButton: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 44,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     gap: 5,
     borderWidth: 1,
+    borderRadius: 12,
   },
   markerSymbol: { fontSize: 18, lineHeight: 22 },
-  markerLabel: { fontSize: 9, letterSpacing: 0.5 },
+  markerLabel: { fontSize: 11, letterSpacing: 0 },
   suggestions: {
     position: 'absolute',
 

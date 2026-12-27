@@ -2,7 +2,7 @@
   "expo": {
     "name": "Memoix",
     "slug": "memoix-mobile",
-    "version": "1.0.22",
+    "version": "1.0.23",
     "scheme": "memoix",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
