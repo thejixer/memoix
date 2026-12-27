@@ -1,5 +1,22 @@
 # Memoix Changelog
 
+## [1.0.21] - 2026/12/27
+
+### ADD
+
+- Redesign Spend around the range total, daily statistics, and an interactive chart. Add week, month, and rolling 30-day presets alongside custom dates.
+- Select today when available, inspect highs and lows by tapping their dates, and drag or step through the chart to see daily expenses with amounts and times.
+- Switch between tag and person combinations and expand the top five results to show up to 20. Update English, German, and Persian text and document the new controls in the README.
+
+### REFACTOR
+
+- Load daily expenses separately so selecting a day leaves range statistics and rankings intact.
+- Include the app version in Android artifact names and skip release bookkeeping for chore and docs commits.
+
+### TEST
+
+- Cover Gregorian and Shamsi presets, daily statistics, selection defaults, tied extremes, and chart touch positions.
+
 ## [1.0.20] - 2026/12/27
 
 ### FIX

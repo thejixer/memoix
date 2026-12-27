@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { calendarDate, calendarParts, daysInMonth, lastYear, yearRange } from '../src/calendar';
 import { getUpcomingBirthdays, localDateKey } from '../src/domain';
+import { chartDayIndex, dailyStatistics, expenseRange, initialExpenseDay } from '../src/expenseAnalytics';
 import { createLocale, readLocalePreferences, timestampOptions } from '../src/locale';
 
 test('Shamsi picker round trips local days and preserves the time across Nowruz', () => {
@@ -82,4 +83,32 @@ test('startup and restore read the saved calendar and reset missing or unsupport
   assert.deepEqual(await read(), { language: 'fa', calendar: 'gregorian', weekStartsOn: 6 });
   settings.clear();
   assert.deepEqual(await read(), { language: 'en', calendar: 'gregorian', weekStartsOn: 0 });
+});
+
+test('Spend presets use complete local weeks, calendar months and 30 inclusive dates', () => {
+  const now = new Date(2026, 2, 21, 0, 30);
+  assert.deepEqual(expenseRange('week', 'shamsi', 6, now), { since: '2026-03-21', until: '2026-03-27' });
+  assert.deepEqual(expenseRange('week', 'gregorian', 0, now), { since: '2026-03-15', until: '2026-03-21' });
+  assert.deepEqual(expenseRange('month', 'shamsi', 0, now), { since: '2026-03-21', until: '2026-04-20' });
+  assert.deepEqual(expenseRange('month', 'gregorian', 0, new Date(2024, 1, 5)),
+    { since: '2024-02-01', until: '2024-02-29' });
+  assert.deepEqual(expenseRange('last30', 'gregorian', 1, now), { since: '2026-02-20', until: '2026-03-21' });
+});
+
+test('Spend selects today or the final day and keeps zeros and the first tied extreme', () => {
+  const days = [0, 4, 4, 0].map((total, index) => ({ total, date: `2026-12-0${index + 1}` }));
+  assert.equal(initialExpenseDay(days, '2026-12-02'), days[1]);
+  assert.equal(initialExpenseDay(days, '2026-11-30'), days[3]);
+  assert.equal(initialExpenseDay([], '2026-11-30'), undefined);
+  assert.deepEqual(dailyStatistics(days), {
+    mean: 2, median: 2, standardDeviation: 2, highest: days[1], lowest: days[0],
+  });
+  assert.equal(dailyStatistics(days.slice(0, 3)).median, 4);
+});
+
+test('chart scrubbing rounds to the nearest day and clamps either edge', () => {
+  assert.equal(chartDayIndex(-4, 200, 7), 0);
+  assert.equal(chartDayIndex(99, 200, 7), 3);
+  assert.equal(chartDayIndex(212, 200, 7), 6);
+  assert.equal(chartDayIndex(191, 200, 1), 0);
 });
