@@ -98,7 +98,7 @@
   "expenses.daily": "TÄGLICHE AUSGABEN",
   "expenses.tapDay": "Tippe auf einen Tag, um die Ausgaben anzusehen.",
   "expenses.noTagged": "Keine markierten Ausgaben in diesem Zeitraum.",
-  "expenses.sdBand": "Standardabweichungsband",
+  "expenses.sdBand": "STDV Band",
   "expenses.expandChart": "Diagramm vergrößern",
   "expenses.closeChart": "Vollbilddiagramm schließen",
   "expenses.usePortrait": "Hochformat verwenden",

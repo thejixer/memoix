@@ -107,11 +107,11 @@ export function DailyLineChart({
             backgroundColor: visible[stat.key] ? theme.surfaceRaised : theme.surface,
           }]}
         >
-          <Svg width={27} height={12}>
-            <Line x1={1} x2={26} y1={6} y2={6} stroke={stat.color}
+          <Svg width={16} height={10}>
+            <Line x1={1} x2={15} y1={5} y2={5} stroke={stat.color}
               strokeWidth={2} strokeDasharray={statisticDashes[stat.key]} />
           </Svg>
-          <AppText style={styles.statLabel} muted={!visible[stat.key]}>{stat.label}</AppText>
+          <AppText style={styles.statLabel} muted={!visible[stat.key]} numberOfLines={1}>{stat.label}</AppText>
         </Pressable>
       ))}
     </View>
@@ -122,20 +122,21 @@ export function DailyLineChart({
   return (
     <Card>
       <View style={styles.chartHeader}>
-        <AppText bold accent>{t('expenses.daily')}</AppText>
+        <AppText bold accent style={styles.chartTitle}>{t('expenses.daily')}</AppText>
+        {controls}
         <Pressable accessibilityRole="button" accessibilityLabel={t('expenses.expandChart')}
           onPress={() => setFullscreen(true)} style={styles.iconButton}>
           <ChartExpandIcon color={theme.green} />
         </Pressable>
       </View>
-      {controls}
-      <AppText muted style={styles.chartHint}>{t('expenses.tapDay')}</AppText>
       <DailyChartPlot {...plotProps} />
+      <AppText muted style={styles.chartHint}>{t('expenses.tapDay')}</AppText>
       <Modal visible={fullscreen} animationType="fade" presentationStyle="fullScreen"
         supportedOrientations={['portrait', 'landscape']} onRequestClose={() => void closeFullscreen()}>
         <SafeAreaView style={[styles.fullscreen, { backgroundColor: theme.background }]}>
           <View style={styles.chartHeader}>
-            <AppText bold accent>{t('expenses.daily')}</AppText>
+            <AppText bold accent style={styles.chartTitle}>{t('expenses.daily')}</AppText>
+            {controls}
             <View style={styles.headerActions}>
               <Pressable accessibilityRole="button"
                 accessibilityLabel={t(landscape ? 'expenses.usePortrait' : 'expenses.useLandscape')}
@@ -148,7 +149,6 @@ export function DailyLineChart({
               </Pressable>
             </View>
           </View>
-          {controls}
           <DailyChartPlot {...plotProps} expanded />
           {selected ? (
             <AppText muted>
@@ -337,13 +337,15 @@ export function CompositeBarChart({
 const styles = StyleSheet.create({
   linePlot: { direction: 'ltr', overflow: 'hidden' },
   expandedPlot: { flex: 1, minHeight: 100 },
-  chartHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  chartHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center',
+    justifyContent: 'space-between', columnGap: 4, rowGap: 4 },
+  chartTitle: { fontSize: 10, letterSpacing: 0 },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
-  iconButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  chartControls: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  statButton: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7,
-    minHeight: 36, borderWidth: 1, borderRadius: 6 },
-  statLabel: { fontSize: 10 },
+  iconButton: { width: 32, height: 36, alignItems: 'center', justifyContent: 'center' },
+  chartControls: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  statButton: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 3,
+    minHeight: 28, borderWidth: 1, borderRadius: 5 },
+  statLabel: { fontSize: 9, letterSpacing: 0 },
   fullscreen: { flex: 1, padding: 16, gap: 10 },
   chartHint: { fontSize: 10 },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 28 },

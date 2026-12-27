@@ -98,7 +98,7 @@
   "expenses.daily": "DAILY EXPENSES",
   "expenses.tapDay": "Tap a day to inspect its expenses.",
   "expenses.noTagged": "No tagged expenses in this range.",
-  "expenses.sdBand": "Standard deviation band",
+  "expenses.sdBand": "STDV Band",
   "expenses.expandChart": "Expand chart",
   "expenses.closeChart": "Close fullscreen chart",
   "expenses.usePortrait": "Use portrait orientation",

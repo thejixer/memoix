@@ -1,5 +1,11 @@
 # Memoix Changelog
 
+## [1.0.20] - 2026/12/27
+
+### FIX
+
+- Place compact expense chart toggles beside the title and shorten the deviation label to STDV Band.
+
 ## [1.0.19] - 2026/12/27
 
 ### ADD

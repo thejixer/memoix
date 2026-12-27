@@ -98,7 +98,7 @@
   "expenses.daily": "هزینه‌های روزانه",
   "expenses.tapDay": "برای دیدن هزینه‌ها، یک روز را انتخاب کنید.",
   "expenses.noTagged": "در این بازه هزینهٔ برچسب‌خورده‌ای وجود ندارد.",
-  "expenses.sdBand": "نوار انحراف معیار",
+  "expenses.sdBand": "STDV Band",
   "expenses.expandChart": "نمایش تمام‌صفحه نمودار",
   "expenses.closeChart": "بستن نمودار تمام‌صفحه",
   "expenses.usePortrait": "نمای عمودی",
