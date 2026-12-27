@@ -123,14 +123,17 @@ function Segments<T extends string>({ items, selected, label, onSelect }: {
   onSelect: (item: T) => void;
 }) {
   const { theme } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  // Allow room for the longest translated period, including its selected weight.
+  const twoRows = items.length === 4 && (width - 38) / fontScale < 4 * 86;
   return (
-    <View accessibilityRole="tablist" style={[styles.segments, {
+    <View accessibilityRole="tablist" style={[styles.segments, twoRows && styles.wrap, {
       backgroundColor: theme.surface, borderRadius: theme.terminal ? 0 : 13,
     }]}>
       {items.map(item => (
         <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: item === selected }}
           onPress={() => onSelect(item)}
-          style={[styles.segment, item === selected && {
+          style={[styles.segment, twoRows && styles.half, item === selected && {
             borderRadius: theme.terminal ? 0 : 10, backgroundColor: `${theme.green}20`,
           }]}>
           <AppText bold={item === selected} accent={item === selected}
@@ -316,6 +319,8 @@ const styles = StyleSheet.create({
   rangeLabel: { fontSize: 12, flexShrink: 1 },
   filters: { gap: 10, marginTop: -8 },
   segments: { flexDirection: 'row', padding: 3 },
+  wrap: { flexWrap: 'wrap' },
+  half: { flexBasis: '50%' },
   segment: { flexGrow: 1, flexShrink: 1, alignItems: 'center', justifyContent: 'center', minHeight: 38, paddingHorizontal: 4 },
   segmentText: { textAlign: 'center', fontSize: 12, lineHeight: 17 },
   summary: { gap: 12 },

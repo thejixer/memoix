@@ -1,5 +1,16 @@
 # Memoix Changelog
 
+## [1.0.22] - 2026/12/27
+
+### ADD
+
+- Redesign Settings with section icons, summaries for closed sections, and miniature theme previews with a checkmark on the selected theme. Document the layout in the README.
+- Refresh the pickers, enlarge highlight color controls, and simplify Settings text in English, German, and Persian.
+
+### FIX
+
+- Give Spend’s date filters two rows on narrow screens or with larger text so the full “This Week” and “This Month” labels fit.
+
 ## [1.0.21] - 2026/12/27
 
 ### ADD
