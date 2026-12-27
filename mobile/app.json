@@ -2,7 +2,7 @@
   "expo": {
     "name": "Memoix",
     "slug": "memoix-mobile",
-    "version": "1.0.18",
+    "version": "1.0.19",
     "scheme": "memoix",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -13,7 +13,20 @@
     },
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "requireFullScreen": true,
+      "infoPlist": {
+        "UISupportedInterfaceOrientations": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ],
+        "UISupportedInterfaceOrientations~ipad": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ]
+      }
     },
     "android": {
       "package": "com.memoix.mobile",
@@ -27,6 +40,12 @@
     "plugins": [
       "expo-router",
       "expo-sqlite",
+      [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "PORTRAIT_UP"
+        }
+      ],
       [
         "expo-local-authentication",
         {

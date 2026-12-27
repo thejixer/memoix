@@ -1,5 +1,12 @@
 # Memoix Changelog
 
+## [1.0.19] - 2026/12/27
+
+### ADD
+
+- Add independent mean, median, and standard deviation band guides to the expense chart.
+- Add a fullscreen expense chart with day selection and manual portrait and landscape switching.
+
 ## [1.0.18] - 2026/12/21
 
 ### ADD

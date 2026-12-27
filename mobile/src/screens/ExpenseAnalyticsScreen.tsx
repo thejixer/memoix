@@ -188,6 +188,9 @@ export default function ExpenseAnalyticsScreen() {
         data={analytics.days}
         selectedDate={focusDate}
         onSelect={setSelectedDate}
+        mean={dailyMean}
+        median={dailyMedian}
+        standardDeviation={dailyStdDev}
       />
       <Card>
         <AppText bold accent>
