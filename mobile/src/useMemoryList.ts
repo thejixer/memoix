@@ -26,7 +26,8 @@ export function useMemoryList<T>(
     const last = previous.current;
     const sameList = last?.loadPage === loadPage && last.order === sortOrder;
     const limit = sameList ? last.limit : batchSize;
-    if (!sameList) {
+    // Reordering keeps the same filters and counts. Keep them visible until the new page arrives.
+    if (last?.loadPage !== loadPage) {
       setPage({ items: [], total: 0 });
       setSummary(undefined);
     }

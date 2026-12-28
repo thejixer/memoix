@@ -1,5 +1,25 @@
 # Memoix Changelog
 
+## [1.0.26] - 2026/12/28
+
+### ADD
+
+- Redesign Memories with a compact header, date presets, open-ended custom ranges, removable marker filters, and shortcuts above the search keyboard. Link upcoming birthdays to profiles.
+- Group interval statistics and make the activity heatmap scrollable and expandable. Select a day, open its memories, and return to the previous filters and chart position.
+- Update the README and the English, German, and Persian text for the new controls.
+
+### FIX
+
+- Align weekday labels with heatmap rows for every week start. Move sorting beside the memory count and keep results visible while reordering.
+
+### REFACTOR
+
+- Share fullscreen chart controls with Spend and keyboard visibility tracking with profile forms.
+
+### TEST
+
+- Cover marker filters, date presets, weekday alignment, leap years, and day navigation in the timeline test suite.
+
 ## [1.0.25] - 2026/12/28
 
 ### ADD

@@ -1,6 +1,6 @@
 {
   "name": "mobile",
-  "version": "1.0.25",
+  "version": "1.0.26",
   "main": "expo-router/entry",
   "dependencies": {
     "@react-native-community/datetimepicker": "9.2.1",
@@ -42,7 +42,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "test": "tsc --ignoreConfig --module node16 --target es2022 --resolveJsonModule --skipLibCheck --outDir .expo/compiled tests/calendar.test.ts tests/profile.test.ts && node --test .expo/compiled/tests/calendar.test.js .expo/compiled/tests/profile.test.js",
+    "test": "tsc --ignoreConfig --module node16 --target es2022 --resolveJsonModule --skipLibCheck --outDir .expo/compiled tests/calendar.test.ts tests/profile.test.ts tests/timeline.test.ts && node --test .expo/compiled/tests/calendar.test.js .expo/compiled/tests/profile.test.js .expo/compiled/tests/timeline.test.js",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint"
   },

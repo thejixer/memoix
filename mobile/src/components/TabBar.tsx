@@ -10,12 +10,14 @@ export default function TabBar<T extends string>({
   selected,
   onSelect,
   swipeEnabled = false,
+  segmented = false,
 }: {
   items: readonly T[];
   labels: Record<T, string>;
   selected: T;
   onSelect: (item: T) => void;
   swipeEnabled?: boolean;
+  segmented?: boolean;
 }) {
   const { theme } = useTheme();
   const { direction } = useLocale();
@@ -31,19 +33,27 @@ export default function TabBar<T extends string>({
   }), [direction, items, onSelect, selectedIndex, swipeEnabled]);
   return (
     <View
-      style={[styles.tabs, { borderBottomColor: theme.border }]}
+      style={segmented ? [styles.segments, { backgroundColor: theme.surface },
+        theme.terminal && { borderWidth: 1, borderRadius: 0, borderColor: theme.border }]
+        : [styles.tabs, { borderBottomColor: theme.border }]}
       accessibilityRole="tablist"
       {...(swipeEnabled ? panResponder.panHandlers : {})}
     >
+      {segmented && (
+        <View pointerEvents="none" style={styles.track}>
+          <View style={{ height: '100%', width: `${100 / items.length}%`, start: `${selectedIndex * 100 / items.length}%`,
+            backgroundColor: theme.green + '20', borderRadius: theme.terminal ? 0 : 11 }} />
+        </View>
+      )}
       {items.map(item => (
         <Pressable
           key={item}
           accessibilityRole="tab"
           accessibilityState={{ selected: selected === item }}
           onPress={() => onSelect(item)}
-          style={[styles.tab, selected === item && { borderBottomColor: theme.green }]}
+          style={segmented ? styles.segment : [styles.tab, selected === item && { borderBottomColor: theme.green }]}
         >
-          <AppText bold accent={selected === item}>{labels[item]}</AppText>
+          <AppText bold={!segmented || selected === item} muted={segmented && selected !== item} accent={selected === item}>{labels[item]}</AppText>
         </Pressable>
       ))}
     </View>
@@ -51,6 +61,9 @@ export default function TabBar<T extends string>({
 }
 
 const styles = StyleSheet.create({
+  segments: { flexDirection: 'row', borderRadius: 14, padding: 3 },
+  track: { position: 'absolute', top: 3, bottom: 3, start: 3, end: 3 },
+  segment: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 40, paddingVertical: 6 },
   tabs: { flexDirection: 'row', borderBottomWidth: 1 },
   tab: {
     flex: 1,

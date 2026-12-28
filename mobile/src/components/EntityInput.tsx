@@ -18,7 +18,7 @@ import { TextHighlight } from '../domain';
 import { useTheme } from '../theme';
 import { applyHighlight, normalizeHighlights, removeHighlight, updateHighlightsForTextChange } from '../textHighlights';
 import HighlightedText from './HighlightedText';
-import { AppText, FloatingFieldFrame } from './ui';
+import { AppText } from './ui';
 
 type Props = {
   label?: string;
@@ -28,7 +28,9 @@ type Props = {
     marker: '#' | '@' | '&',
     query: string,
   ) => Promise<EntitySuggestion[]>;
-  floatingLabel?: boolean;
+  onSubmit?: () => void;
+  onClear?: () => void;
+  placeholder?: string;
   autoFocus?: boolean;
   onFocus?: () => void;
   onBlur?: () => void;
@@ -37,7 +39,7 @@ type Props = {
   highlightPalette?: string[];
 } & (
   | { multiline: true; markerControlsRef: RefObject<EntityMarkerControls | null> }
-  | { multiline?: false; markerControlsRef?: never }
+  | { multiline?: false; markerControlsRef?: RefObject<EntityMarkerControls | null> }
 );
 
 export type EntityMarkerControls = { insertMarker: (marker: '#' | '@' | '&') => void };
@@ -88,7 +90,9 @@ export default function EntityInput({
   onChangeText,
   loadSuggestions = getEntitySuggestions,
   multiline = false,
-  floatingLabel = false,
+  onSubmit,
+  onClear,
+  placeholder,
   autoFocus = false,
   markerControlsRef,
   onFocus,
@@ -124,7 +128,6 @@ export default function EntityInput({
   const [inputScrollY, setInputScrollY] = useState(0);
   const [inputScrollX, setInputScrollX] = useState(0);
   const [textLines, setTextLines] = useState<TextLayoutEvent['nativeEvent']['lines']>([]);
-  const [caretPrefixWidth, setCaretPrefixWidth] = useState(0);
   const tokenAtCursor = selection.start === selection.end
     ? findTokenAtCursor(value, selection.end)
     : null;
@@ -133,9 +136,7 @@ export default function EntityInput({
   const suggestionKey = marker ? `${marker}${suggestionQuery}` : '';
   const suggestions =
     loadedSuggestions.key === suggestionKey ? loadedSuggestions.items : [];
-  const caretPrefix = multiline ? '' : value.slice(0, selection.end);
-  const suggestionsWidth = Math.min(inputFrameWidth, 260);
-  const textStartInset = multiline ? 12 : floatingLabel ? 26 : 38;
+  const textStartInset = 12;
   const textEndInset = 12;
   const getTextX = (prefixWidth: number) => {
     const beforeText = contentDirection === direction ? textStartInset : textEndInset;
@@ -145,7 +146,6 @@ export default function EntityInput({
     const left = Math.max(margin, Math.min(physicalLeft, inputFrameWidth - width - margin));
     return direction === 'rtl' ? inputFrameWidth - width - left : left;
   };
-  const suggestionsStart = getMenuStart(getTextX(caretPrefixWidth) - 24, suggestionsWidth, 0);
   const selectionStart = Math.min(selection.start, selection.end);
   const selectionEnd = Math.max(selection.start, selection.end);
   const hasTextSelection = multiline && selectionEnd > selectionStart;
@@ -185,8 +185,9 @@ export default function EntityInput({
     previousValue.current = nextValue;
     onChangeText(nextValue);
   }, [highlights, onChangeText, onHighlightsChange]);
+  const suggest = multiline ? !!suggestionQuery : focused;
   useEffect(() => {
-    if (!marker || !suggestionQuery) return;
+    if (!marker || !suggest) return;
     let active = true;
     const timer = setTimeout(() => {
       loadSuggestions(marker, suggestionQuery)
@@ -208,7 +209,7 @@ export default function EntityInput({
       active = false;
       clearTimeout(timer);
     };
-  }, [loadSuggestions, marker, suggestionKey, suggestionQuery, t]);
+  }, [loadSuggestions, marker, suggest, suggestionKey, suggestionQuery, t]);
 
   const select = (suggestedToken: string) => {
     if (!tokenAtCursor) return;
@@ -216,13 +217,13 @@ export default function EntityInput({
     const after = value.slice(tokenAtCursor.end);
     const addTrailingSpace = after.length === 0;
     const nextValue = `${before}${suggestedToken}${addTrailingSpace ? ' ' : ''}${after}`;
-    const nextPosition = before.length + suggestedToken.length + Number(addTrailingSpace);
+    const nextPosition = multiline ? before.length + suggestedToken.length + Number(addTrailingSpace) : 0;
     setSelection({ start: nextPosition, end: nextPosition });
-    changeText(nextValue);
+    changeText(multiline ? nextValue : nextValue.trimEnd() + ' ');
   };
 
   const insertMarker = useCallback((inserted: '#' | '@' | '&') => {
-    const start = Math.min(selection.start, selection.end);
+    const start = Math.min(selection.start, selection.end, value.length);
     const end = Math.max(selection.start, selection.end);
     const nextValue = `${value.slice(0, start)}${inserted}${value.slice(end)}`;
     const nextPosition = start + inserted.length;
@@ -270,7 +271,6 @@ export default function EntityInput({
       }}
       style={[
         styles.inputFrame,
-        floatingLabel && styles.floatingSearchFrame,
         theme.terminal && styles.terminalSquare,
         multiline && styles.writingArea,
       ]}
@@ -296,7 +296,11 @@ export default function EntityInput({
         accessibilityLabel={label ?? t('editor.placeholder')}
         value={value}
         onChangeText={changeText}
-        selection={selection}
+        selection={multiline ? selection : {
+          start: Math.min(selection.start, value.length), end: Math.min(selection.end, value.length),
+        }}
+        onSubmitEditing={onSubmit}
+        returnKeyType={multiline ? undefined : 'search'}
         onSelectionChange={event => {
           const nextSelection = event.nativeEvent.selection;
           const nextStart = Math.min(nextSelection.start, nextSelection.end);
@@ -321,10 +325,11 @@ export default function EntityInput({
         }}
         multiline={multiline}
         autoFocus={autoFocus}
-        placeholder={multiline ? label : t('editor.placeholder')}
+        placeholder={multiline ? label : placeholder ?? t('editor.placeholder')}
         placeholderTextColor={theme.muted}
         selectionColor={theme.green}
-        autoCapitalize="sentences"
+        autoCapitalize={multiline ? 'sentences' : 'none'}
+        autoCorrect={multiline ? undefined : false}
         style={[
           styles.input,
           theme.terminal && styles.terminalSquare,
@@ -337,7 +342,8 @@ export default function EntityInput({
             fontFamily: theme.font,
           },
           !multiline && styles.searchInput,
-          floatingLabel && styles.floatingSearchInput,
+          !multiline && !theme.terminal && { borderWidth: 0, borderRadius: 15 },
+          !multiline && onClear && { paddingEnd: 44 },
           multiline && styles.multiline,
           multiline && styles.writingText,
           bidiStyle,
@@ -369,15 +375,6 @@ export default function EntityInput({
           {value || ' '}
         </Text>
       ) : null}
-      {!multiline && <Text
-        accessible={false}
-        pointerEvents="none"
-        numberOfLines={1}
-        onLayout={event => setCaretPrefixWidth(event.nativeEvent.layout.width)}
-        style={[styles.caretWidthMirror, { fontFamily: theme.font }]}
-      >
-        {caretPrefix || ' '}
-      </Text>}
       {Platform.OS === 'android' && multiline && selectionAnchor ? (
         <Text
           accessible={false}
@@ -390,37 +387,20 @@ export default function EntityInput({
         </Text>
       ) : null}
       {!multiline ? (
-        <View pointerEvents="none" style={[styles.searchIcon, floatingLabel && styles.floatingSearchIcon]}>
+        <View pointerEvents="none" style={styles.searchIcon}>
           <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
             <Circle cx={10.8} cy={10.8} r={6.3} stroke={theme.muted} strokeWidth={2} />
             <Path d="m15.5 15.5 5 5" stroke={theme.muted} strokeWidth={2} strokeLinecap="round" />
           </Svg>
         </View>
       ) : null}
-      {!multiline && suggestions.length > 0 && (
-        <View
-          style={[
-            styles.suggestions,
-            theme.terminal && styles.terminalSquare,
-            {
-              top: inputFrameHeight + 6,
-              start: suggestionsStart,
-              width: suggestionsWidth,
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-            },
-          ]}
-        >
-          {suggestions.map(item => (
-            <Pressable
-              key={item.token}
-              onPress={() => select(item.token)}
-              style={[styles.suggestion, { borderBottomColor: theme.border }]}
-            >
-              <AppText accent>{item.label}</AppText>
-            </Pressable>
-          ))}
-        </View>
+      {!multiline && onClear && (
+        <Pressable accessibilityRole="button" accessibilityLabel={t('timeline.clearMarkers')}
+          onPress={onClear} style={styles.clear}>
+          <Svg width={18} height={18} viewBox="0 0 24 24">
+            <Path d="M6 6l12 12M6 18 18 6" stroke={theme.muted} strokeWidth={2} strokeLinecap="round" />
+          </Svg>
+        </Pressable>
       )}
       {showAndroidHighlightMenu && highlightPalette.length > 0 ? (
         <View
@@ -504,20 +484,8 @@ export default function EntityInput({
 
   return (
     <View style={[styles.container, multiline && styles.fill]}>
-      {!multiline && !floatingLabel && label ? <AppText muted style={styles.label}>{label}</AppText> : null}
-      {multiline ? input : (
-        <FloatingFieldFrame
-          label={floatingLabel ? label : undefined}
-          floatLabel={Boolean(floatingLabel && label)}
-          focused={focused}
-          outlined={floatingLabel}
-          allowTerminalGlow={Platform.OS !== 'android'}
-          labelOffset={38}
-        >
-          {input}
-        </FloatingFieldFrame>
-      )}
-      {multiline && focused && suggestions.length > 0 && (
+      {input}
+      {focused && suggestions.length > 0 && (
         <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false}
           style={styles.suggestionStrip} contentContainerStyle={styles.matches}>
           {suggestions.map(item => (
@@ -612,7 +580,6 @@ export function EntityMarkerDock({
 const styles = StyleSheet.create({
   terminalSquare: { borderRadius: 0 },
   container: { gap: 6 },
-  label: { fontSize: 11 },
   inputFrame: { position: 'relative' },
   highlightMirror: {
     position: 'absolute',
@@ -623,7 +590,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     textAlignVertical: 'top',
   },
-  floatingSearchFrame: { flex: 1, minWidth: 0 },
   fill: { flexGrow: 1 },
   writingArea: { flexGrow: 1, minHeight: 112, overflow: 'hidden' },
   writingText: { fontSize: 17, lineHeight: 26 },
@@ -641,15 +607,7 @@ const styles = StyleSheet.create({
   },
   searchInput: { paddingStart: 38 },
   searchIcon: { position: 'absolute', start: 12, top: 14 },
-  floatingSearchIcon: { start: 0, top: 18 },
-  floatingSearchInput: {
-    minHeight: 52,
-    borderWidth: 0,
-    borderRadius: 0,
-    paddingStart: 26,
-    paddingVertical: 0,
-    backgroundColor: 'transparent',
-  },
+  clear: { position: 'absolute', end: 0, top: 0, bottom: 0, width: 44, alignItems: 'center', justifyContent: 'center' },
   multiline: {
     ...StyleSheet.absoluteFill,
     textAlignVertical: 'top',
@@ -709,18 +667,4 @@ const styles = StyleSheet.create({
   androidMenuAction: { paddingHorizontal: 9, minHeight: 36, justifyContent: 'center' },
   markerButton: { flex: 1, minHeight: 46, justifyContent: 'center', alignItems: 'center', borderRadius: 14 },
   markerSymbol: { fontSize: 21, lineHeight: 26 },
-  suggestions: {
-    position: 'absolute',
-
-    zIndex: 10,
-    elevation: 10,
-    borderWidth: 1,
-    borderRadius: 8,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.22,
-    shadowRadius: 10,
-  },
-  suggestion: { padding: 10, borderBottomWidth: 1 },
 });

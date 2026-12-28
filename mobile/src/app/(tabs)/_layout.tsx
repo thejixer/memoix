@@ -56,6 +56,7 @@ export default function TabLayout() {
         name="index"
         options={{
           title: t('tabs.memories'),
+          tabBarHideOnKeyboard: true,
           tabBarAccessibilityLabel: t('tabs.memories'),
           tabBarIcon: ({ color, focused }) => (
             <View style={[styles.tabIconWrapper, focused && { backgroundColor: `${theme.green}18` }]}>

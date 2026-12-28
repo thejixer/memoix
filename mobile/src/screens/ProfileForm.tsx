@@ -1,8 +1,8 @@
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { usePreventRemove, useRouter } from 'expo-router';
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Alert, Keyboard, Pressable, StyleSheet, TextInput, TextInputProps, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Pressable, StyleSheet, TextInput, TextInputProps, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProfileAction, ProfileAvatar, ProfileIcon } from '../components/ProfileControls';
 import { AppText, OptionalDateField, Page } from '../components/ui';
@@ -12,23 +12,15 @@ import {
 import { localDateKey } from '../domain';
 import { errorMessage, textDirection, useLocale } from '../locale';
 import { markerName, Profile, ProfileKind, profilePath } from '../profile';
+import { useKeyboardOpen } from '../useKeyboardOpen';
 import { useTheme } from '../theme';
-
-function subscribeToKeyboard(update: () => void) {
-  const show = Keyboard.addListener('keyboardDidShow', update);
-  const hide = Keyboard.addListener('keyboardDidHide', update);
-  return () => {
-    show.remove();
-    hide.remove();
-  };
-}
 
 export default function ProfileForm({ kind, profile }: { kind: ProfileKind; profile: Profile | null }) {
   const { t } = useLocale();
   const router = useRouter();
   const { theme, themeName, weekStartsOn } = useTheme();
   const saveColor = themeName === 'Pink' ? theme.black : theme.background;
-  const keyboardOpen = useSyncExternalStore(subscribeToKeyboard, () => Keyboard.isVisible(), () => false);
+  const keyboardOpen = useKeyboardOpen();
   const { bottom } = useSafeAreaInsets();
   const person = profile && 'mentionKey' in profile ? profile : null;
   const originalName = profile && 'name' in profile ? profile.name : person?.mentionKey ?? '';
