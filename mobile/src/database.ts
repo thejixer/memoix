@@ -745,6 +745,17 @@ export async function getEntitySuggestions(
   return rows.map(row => ({ token: `${marker}${row.name}`, label: row.label }));
 }
 
+export async function getProfileId(kind: 'person' | 'tag', name: string): Promise<number | null> {
+  const db = await getDatabase();
+  const result = await db.getFirstAsync<{ id: number }>(
+    kind === 'person'
+      ? 'SELECT id FROM people WHERE mention_key = ? COLLATE NOCASE'
+      : 'SELECT id FROM tags WHERE name = ? COLLATE NOCASE',
+    name.toLocaleLowerCase(),
+  );
+  return result?.id ?? null;
+}
+
 export async function getPersonById(id: number): Promise<Person | null> {
   const db = await getDatabase();
   const rows = await db.getAllAsync<{

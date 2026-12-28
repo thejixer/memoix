@@ -26,8 +26,8 @@ function RootNavigator() {
       >
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="memory-editor" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="person-editor" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="tag-editor" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="person-editor" />
+        <Stack.Screen name="tag-editor" />
       </Stack>
     </LocaleProvider>
   );

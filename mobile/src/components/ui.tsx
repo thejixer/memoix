@@ -33,6 +33,7 @@ export function Page({
   footer,
   header,
   keyboardAware = false,
+  scrollEventThrottle = 200,
   scrollRef,
 }: {
   children: ReactNode;
@@ -42,6 +43,7 @@ export function Page({
   footer?: ReactNode;
   header?: ReactNode;
   keyboardAware?: boolean;
+  scrollEventThrottle?: number;
   scrollRef?: RefObject<ScrollViewInstance | null>;
 }) {
   const { theme } = useTheme();
@@ -57,7 +59,7 @@ export function Page({
       style={styles.fill}
       keyboardShouldPersistTaps="handled"
       onScroll={onScroll}
-      scrollEventThrottle={200}
+      scrollEventThrottle={scrollEventThrottle}
       contentContainerStyle={[styles.pageContent, style, safeAreaPadding]}
     >
       {children}
@@ -516,26 +518,21 @@ export function OptionalDateField({
   const { t, formatDate } = useLocale();
   const [open, setOpen] = useState(false);
   const selected = value ?? new Date();
-  const display = value ? formatDate(value) : t('common.unspecified');
+  const display = value ? formatDate(value, { day: 'numeric', month: 'long', year: 'numeric' }) : t('person.optional');
 
   return (
-    <View style={styles.field}>
+    <View>
       <View style={styles.optionalDateRow}>
-        <View style={styles.optionalDatePicker}>
-          <FloatingFieldFrame label={label} floatLabel focused={open} compact>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('common.labelValue', { label, value: display })}
-              accessibilityState={{ expanded: open }}
-              onPress={() => setOpen(true)}
-              style={styles.datePickerButton}
-            >
-              <AppText muted={!value}>
-                {display}
-              </AppText>
-            </Pressable>
-          </FloatingFieldFrame>
-        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('common.labelValue', { label, value: display })}
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen(true)}
+          style={styles.optionalDatePicker}
+        >
+          <AppText muted style={{ fontSize: 12 }}>{label}</AppText>
+          <AppText muted={!value} style={{ fontSize: 16, lineHeight: 24 }}>{display}</AppText>
+        </Pressable>
         {value ? (
           <Pressable
             accessibilityRole="button"
@@ -543,7 +540,7 @@ export function OptionalDateField({
             onPress={() => onChange(null)}
             style={styles.clearDate}
           >
-            <AppText accent>{t('common.clear')}</AppText>
+            <AppText accent>{t('common.clearDate')}</AppText>
           </Pressable>
         ) : null}
       </View>
@@ -769,14 +766,7 @@ const styles = StyleSheet.create({
   field: { gap: 6, flex: 1 },
   dateFilterRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   optionalDateRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  optionalDatePicker: { flex: 1, minWidth: 0 },
-  datePickerButton: {
-    flex: 1,
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
+  optionalDatePicker: { flex: 1, minWidth: 0, paddingVertical: 12, gap: 3 },
   clearDate: { paddingHorizontal: 4, paddingVertical: 8 },
   clearDateCompact: { paddingHorizontal: 4, paddingVertical: 4 },
   compactDateField: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' },

@@ -1,6 +1,6 @@
 import { errorMessage, timestampOptions, useLocale } from '../locale';
 import { calendarParts, lastYear, yearRange } from '../calendar';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
@@ -8,8 +8,11 @@ import {
 	getUpcomingBirthdays,
 	Memory,
 	GapStats,
-	EntityUsage,
+	extractEntities,
 } from '../domain';
+import { useMemoryList } from '../useMemoryList';
+import { useProfileNavigation } from '../useProfileNavigation';
+import { useReducedMotion } from '../motion';
 import { useTheme } from '../theme';
 import {
 	getBirthdayPeople,
@@ -30,8 +33,6 @@ type Props = {
 	onEdit: (memory: Memory) => void;
 };
 
-const MEMORY_BATCH_SIZE = 40;
-const SCROLL_LOAD_THRESHOLD = 240;
 const emptyStats: GapStats = {
 	count: 0,
 	firstDate: null,
@@ -56,7 +57,6 @@ export default function MemoriesScreen({
 	const [query, setQuery] = useState('');
 	const [since, setSince] = useState('');
 	const [until, setUntil] = useState('');
-	const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
 	const [heatmap, setHeatmap] = useState(() => ({ calendar, year: calendarParts(calendar, new Date()).year }));
 	if (heatmap.calendar !== calendar) {
 		setHeatmap({ calendar, year: calendarParts(calendar, new Date()).year });
@@ -64,68 +64,23 @@ export default function MemoriesScreen({
 	const heatmapYear = heatmap.year;
 	const range = useMemo(() => yearRange(heatmap.calendar, heatmapYear), [heatmap.calendar, heatmapYear]);
 	const showYear = (year: number) => setHeatmap({ calendar, year });
-	const [memories, setMemories] = useState<Memory[]>([]);
-	const [totalMemories, setTotalMemories] = useState(0);
+	const excluded = useMemo(() => extractEntities(query), [query]);
+	const openProfile = useProfileNavigation();
+	const reducedMotion = useReducedMotion();
+	const {
+		memories, totalMemories, summary, sortOrder, toggleSortOrder, onScroll,
+		loading, loadingMore, failure, setFailure,
+	} = useMemoryList(
+		useCallback((limit, offset, order) => getMemoryPage(query, since, until, limit, offset, order), [query, since, until]),
+		useCallback(() => getMemoryTopEntities(query, since, until), [query, since, until]),
+		150,
+	);
 	const [stats, setStats] = useState<GapStats>(emptyStats);
-	const [topTags, setTopTags] = useState<EntityUsage[]>([]);
-	const [topMentions, setTopMentions] = useState<EntityUsage[]>([]);
 	const [activityCounts, setActivityCounts] = useState<Record<string, number>>({});
 	const [upcomingBirthdays, setUpcomingBirthdays] = useState<
 		ReturnType<typeof getUpcomingBirthdays>
 	>([]);
-	const [loading, setLoading] = useState(true);
 	const [analyticsLoading, setAnalyticsLoading] = useState(false);
-	const [failure, setFailure] = useState<Error | null>(null);
-	const [loadingMore, setLoadingMore] = useState(false);
-	const loadMoreLock = useRef(false);
-	const requestGeneration = useRef(0);
-	const toggleSortOrder = () => {
-		requestGeneration.current += 1;
-		loadMoreLock.current = false;
-		setLoadingMore(false);
-		setSortOrder(order => order === 'newest' ? 'oldest' : 'newest');
-	};
-
-	useFocusEffect(
-		useCallback(() => {
-			let active = true;
-			const generation = ++requestGeneration.current;
-			setLoading(true);
-			setLoadingMore(false);
-			setFailure(null);
-			setMemories([]);
-			setTotalMemories(0);
-			const timer = setTimeout(() => {
-				Promise.all([
-					getMemoryPage(query, since, until, MEMORY_BATCH_SIZE, 0, sortOrder),
-					getMemoryTopEntities(query, since, until),
-				])
-					.then(([page, topEntities]) => {
-						if (!active) return;
-						setMemories(page.items);
-						setTotalMemories(page.total);
-						setTopTags(topEntities.tags);
-						setTopMentions(topEntities.mentions);
-					})
-					.catch(error => {
-						if (active) {
-							setFailure(error instanceof Error ? error : new Error(String(error)));
-						}
-					})
-					.finally(() => {
-						if (active) setLoading(false);
-					});
-			}, 150);
-			return () => {
-				active = false;
-				if (requestGeneration.current === generation) {
-					requestGeneration.current += 1;
-				}
-				clearTimeout(timer);
-				loadMoreLock.current = false;
-			};
-		}, [query, since, sortOrder, until]),
-	);
 
 	useFocusEffect(
 		useCallback(() => {
@@ -142,7 +97,7 @@ export default function MemoriesScreen({
 			return () => {
 				active = false;
 			};
-		}, [calendar]),
+		}, [calendar, setFailure]),
 	);
 
 	useFocusEffect(
@@ -170,50 +125,8 @@ export default function MemoriesScreen({
 				active = false;
 				clearTimeout(timer);
 			};
-		}, [range, query, since, tab, until]),
+		}, [range, query, since, tab, until, setFailure]),
 	);
-
-	const onScroll = (event: {
-		nativeEvent: {
-			contentOffset: { y: number };
-			layoutMeasurement: { height: number };
-			contentSize: { height: number };
-		};
-	}) => {
-		if (
-			tab !== 'memories' ||
-			loading ||
-			loadingMore ||
-			loadMoreLock.current ||
-			memories.length >= totalMemories
-		) return;
-		const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
-		if (
-			contentOffset.y + layoutMeasurement.height >=
-			contentSize.height - SCROLL_LOAD_THRESHOLD
-		) {
-			loadMoreLock.current = true;
-			setLoadingMore(true);
-			const generation = requestGeneration.current;
-			getMemoryPage(query, since, until, MEMORY_BATCH_SIZE, memories.length, sortOrder)
-				.then(page => {
-					if (requestGeneration.current !== generation) return;
-					setMemories(current => [...current, ...page.items]);
-					setTotalMemories(page.total);
-				})
-				.catch(error => {
-					if (requestGeneration.current === generation) {
-						setFailure(error instanceof Error ? error : new Error(String(error)));
-					}
-				})
-				.finally(() => {
-					if (requestGeneration.current === generation) {
-						loadMoreLock.current = false;
-						setLoadingMore(false);
-					}
-				});
-		}
-	};
 
 	const addEntityFilter = (token: string) => {
 		const nextQuery = `${query.trim()} ${token} `.trimStart();
@@ -222,7 +135,7 @@ export default function MemoriesScreen({
 
 	return (
 		<View style={styles.screen}>
-			<Page style={styles.page} onScroll={onScroll}>
+			<Page style={styles.page} onScroll={tab === 'memories' ? onScroll : undefined}>
 				<View style={styles.titleRow}>
 					<AppText bold accent style={styles.title}>
 						{t('timeline.title')}
@@ -279,8 +192,8 @@ export default function MemoriesScreen({
 					/>
 				</View>
 				<TopEntities
-					tags={topTags}
-					mentions={topMentions}
+					tags={summary?.tags ?? []}
+					mentions={summary?.mentions ?? []}
 					onSelect={addEntityFilter}
 				/>
 
@@ -322,9 +235,8 @@ export default function MemoriesScreen({
 							</Card>
 						) : (
 							memories.map(memory => (
-								<Pressable key={memory.id} onPress={() => onEdit(memory)}>
-									<MemoryCard memory={memory} />
-								</Pressable>
+								<MemoryCard key={memory.id} memory={memory} excluded={excluded}
+									onEdit={onEdit} onProfile={openProfile} reducedMotion={reducedMotion} />
 							))
 						)}
 						{loadingMore ? <AppText muted>{t('common.loadingMore')}</AppText> : null}

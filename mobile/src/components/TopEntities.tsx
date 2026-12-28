@@ -1,117 +1,55 @@
-import { useLocale } from '../locale';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { EntityUsage } from '../domain';
+import { textDirection, useLocale } from '../locale';
 import { entityColorsByTheme, useTheme } from '../theme';
 import { AppText } from './ui';
 
 type Props = {
   tags: EntityUsage[];
   mentions: EntityUsage[];
-  onSelect?: (query: string) => void;
+  onSelect: (query: string) => void;
 };
 
 export default function TopEntities({ tags, mentions, onSelect }: Props) {
-  const { t } = useLocale();
+  const { formatNumber, direction } = useLocale();
   const { theme, themeName } = useTheme();
   const colors = entityColorsByTheme[themeName];
+  if (!tags.length && !mentions.length) return null;
 
-  return (
-    <View style={styles.section}>
-      <EntityRow
-        emptyLabel={t('entities.noTags')}
-        entities={tags}
-        prefix="#"
-        colors={colors}
-        surface={theme.surfaceRaised}
-        terminal={theme.terminal}
-        onSelect={onSelect}
-      />
-      <EntityRow
-        emptyLabel={t('entities.noMentions')}
-        entities={mentions}
-        prefix="@"
-        colorOffset={10}
-        colors={colors}
-        surface={theme.surfaceRaised}
-        terminal={theme.terminal}
-        onSelect={onSelect}
-      />
-    </View>
-  );
-}
-
-function EntityRow({
-  emptyLabel,
-  entities,
-  prefix,
-  colorOffset = 0,
-  colors,
-  surface,
-  terminal,
-  onSelect,
-}: {
-  emptyLabel: string;
-  entities: EntityUsage[];
-  prefix: string;
-  colorOffset?: number;
-  colors: readonly string[];
-  surface: string;
-  terminal?: boolean;
-  onSelect?: (query: string) => void;
-}) {
-  const { formatNumber } = useLocale();
-  return (
-    <View style={styles.rowGroup}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View style={styles.entityRow}>
-          {entities.length ? entities.map((entity, index) => {
-            const color = colors[colorOffset + index];
-            const chipStyle = [
-              styles.entityChip,
-              { backgroundColor: surface, borderColor: `${color}80` },
-              terminal && styles.terminalEntityChip,
-            ];
-            const text = (
-              <AppText numberOfLines={1} style={[styles.entityText, { color }]}>
-                {prefix}{entity.name}
-                <AppText muted style={styles.usageCount}> · {formatNumber(entity.usageCount)}</AppText>
+  function row(entities: EntityUsage[], prefix: '#' | '@') {
+    if (!entities.length) return null;
+    return (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}
+        keyboardShouldPersistTaps="handled">
+        {entities.map((entity, index) => {
+          const color = colors[index + (prefix === '#' ? 0 : 10)];
+          const token = prefix + entity.name;
+          return (
+            <Pressable key={token} accessibilityRole="button" hitSlop={3} onPress={() => onSelect(token)}
+              style={({ pressed }) => [
+                styles.chip, { backgroundColor: color + '1A' },
+                theme.terminal && { borderRadius: 0, borderWidth: 1, borderColor: color },
+                pressed && { opacity: 0.65 },
+              ]}>
+              <AppText contentDirection={textDirection(token, direction)} style={{ color, fontSize: 12 }}>
+                {token}
               </AppText>
-            );
-
-            return onSelect ? (
-              <Pressable
-                key={entity.name}
-                accessibilityRole="button"
-                onPress={() => onSelect(`${prefix}${entity.name}`)}
-                style={chipStyle}
-              >
-                {text}
-              </Pressable>
-            ) : (
-              <View key={entity.name} style={chipStyle}>{text}</View>
-            );
-          }) : (
-            <AppText numberOfLines={1} accent style={styles.emptyEntityText}>{emptyLabel}</AppText>
-          )}
-        </View>
+              <AppText muted style={styles.count}>{formatNumber(entity.usageCount)}</AppText>
+            </Pressable>
+          );
+        })}
       </ScrollView>
-    </View>
-  );
+    );
+  }
+  return <View style={styles.section}>{row(tags, '#')}{row(mentions, '@')}</View>;
 }
 
 const styles = StyleSheet.create({
   section: { gap: 8 },
-  rowGroup: { gap: 2 },
-  rowTitle: { fontSize: 8, letterSpacing: 0.8 },
-  entityRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  entityChip: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderWidth: 1,
-    borderRadius: 12,
+  row: { gap: 8 },
+  chip: {
+    flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 34,
+    paddingHorizontal: 12, paddingVertical: 6, borderRadius: 17,
   },
-  terminalEntityChip: { borderRadius: 0 },
-  entityText: { fontSize: 10, lineHeight: 16 },
-  usageCount: { fontSize: 9 },
-  emptyEntityText: { fontSize: 9 },
+  count: { fontSize: 11 },
 });

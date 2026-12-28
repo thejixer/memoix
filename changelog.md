@@ -1,5 +1,21 @@
 # Memoix Changelog
 
+## [1.0.25] - 2026/12/28
+
+### ADD
+
+- Redesign person and tag profiles with compact headers, expandable personal details, and links between related profiles.
+- Refresh shared memory cards with timestamps, separate expense amounts, expandable text, and tappable person and tag badges. Hide badges for active filters and the current profile.
+- Add dedicated profile forms with avatar removal, rename notices, and discard protection. Track future Places browsing in the issue tracker.
+
+### REFACTOR
+
+- Share memory list loading and refresh logic across the timeline and profiles. Refresh related chips and preserve browsing state where possible.
+
+### TEST
+
+- Add tests for badge exclusions, marker normalization, and localized profile text.
+
 ## [1.0.24] - 2026/12/27
 
 ### ADD

@@ -1,117 +1,103 @@
-import { StyleSheet, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
-import { Memory } from '../domain';
-import { textDirection, timestampOptions, useLocale } from '../locale';
+import { memo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Entities, Memory } from '../domain';
+import { textDirection, useLocale } from '../locale';
+import { animateExpansion } from '../motion';
+import { visibleBadges } from '../profile';
 import { useTheme } from '../theme';
 import HighlightedText from './HighlightedText';
-import { AppText, Card } from './ui';
+import { AppText } from './ui';
 
-export default function MemoryCard({ memory }: { memory: Memory }) {
-  const { direction, formatDate, formatNumber } = useLocale();
-  const contentDirection = textDirection(memory.content, direction);
+type Props = {
+  memory: Memory;
+  excluded: Entities;
+  onEdit: (memory: Memory) => void;
+  onProfile: (token: string) => void;
+  reducedMotion: boolean;
+};
+
+export default memo(function MemoryCard({ memory, excluded, onEdit, onProfile, reducedMotion }: Props) {
+  const { direction, formatDate, formatNumber, t } = useLocale();
   const { theme, highlightsEnabled } = useTheme();
-  const hasEntities =
-    memory.tags.length > 0 || memory.people.length > 0 || memory.places.length > 0;
+  const [expanded, setExpanded] = useState(false);
+  const [previewHeight, setPreviewHeight] = useState<number>();
+  const contentDirection = textDirection(memory.content, direction);
+  const badges = visibleBadges(memory, excluded);
+  const date = new Date(memory.occurredAt);
+  const terminal = theme.terminal && { borderWidth: 1, borderRadius: 0, borderColor: theme.border };
 
   return (
-    <Card style={styles.memoryCard}>
-      {memory.type === 'expense' ? (
-        <>
-          <Svg
-            accessibilityElementsHidden
-            importantForAccessibility="no"
-            pointerEvents="none"
-            style={[styles.expenseRibbon, direction === 'rtl' && { transform: [{ scaleX: -1 }] }]}
-            width={26}
-            height={26}
-            viewBox="0 0 26 26"
-          >
-            <Defs>
-              <LinearGradient id={`expenseRibbonGradient${memory.id}`} x1="0" y1="1" x2="1" y2="0">
-                <Stop offset="0" stopColor={theme.greenSoft} stopOpacity="0.9" />
-                <Stop offset="0.55" stopColor={theme.green} stopOpacity="0.75" />
-                <Stop offset="1" stopColor={theme.green} />
-              </LinearGradient>
-            </Defs>
-            <Path
-              d="M0 18 L18 0 H23 L0 23 Z"
-              fill={`url(#expenseRibbonGradient${memory.id})`}
-            />
-          </Svg>
-          <AppText contentDirection={contentDirection} style={{ color: theme.terminal ? theme.green : theme.white }}>
-            <AppText bold style={{ color: theme.green }}>
-              {memory.amount === null ? '' : formatNumber(memory.amount)}
-            </AppText>
-            {' - '}
-            <HighlightedText text={memory.content} highlights={highlightsEnabled ? memory.highlights : []} />
+    <View style={[styles.card, { backgroundColor: theme.surface }, terminal]}>
+      <Pressable accessibilityRole="button" accessibilityHint={t('memory.edit')}
+        onPress={() => onEdit(memory)}
+        style={({ pressed }) => [styles.body, pressed && styles.pressed]}>
+        <View style={styles.timestamp}>
+          <AppText muted style={styles.date}>
+            {formatDate(date, { day: 'numeric', month: 'short', year: 'numeric' })}
           </AppText>
-        </>
-      ) : (
-        <AppText contentDirection={contentDirection} style={{ color: theme.terminal ? theme.green : theme.white }}>
-          <HighlightedText text={memory.content} highlights={highlightsEnabled ? memory.highlights : []} />
-        </AppText>
+          <AppText muted style={styles.date}>
+            {formatDate(date, { hour: '2-digit', minute: '2-digit' })}
+          </AppText>
+        </View>
+        {memory.type === 'expense' && memory.amount !== null && (
+          <AppText accent bold style={styles.amount}>{formatNumber(memory.amount)}</AppText>
+        )}
+        {/* Measure untruncated text so both platforms can detect the seventh line. */}
+        <View style={{ overflow: 'hidden', height: expanded ? undefined : previewHeight }}>
+          <HighlightedText
+            text={memory.content}
+            highlights={highlightsEnabled ? memory.highlights : []}
+            onTextLayout={({ nativeEvent }) => setPreviewHeight(nativeEvent.lines[6]?.y)}
+            style={[styles.text, {
+              fontFamily: theme.font, color: theme.terminal ? theme.green : theme.white,
+              direction: contentDirection, writingDirection: contentDirection, textAlign: 'left',
+            }]}
+          />
+        </View>
+      </Pressable>
+      {previewHeight !== undefined && (
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
+          onPress={() => {
+            animateExpansion(reducedMotion);
+            setExpanded(value => !value);
+          }}
+          style={({ pressed }) => [styles.expand, pressed && styles.pressed]}>
+          <AppText accent bold>{t(expanded ? 'memory.showLess' : 'memory.showMore')}</AppText>
+        </Pressable>
       )}
-
-      {/* Showing the tags & mentions at the bottom of the note component */}
-      {hasEntities && (
-        <View style={styles.entityRow}>
-          {memory.people.map(person => (
-            <View
-              key={person}
-              style={[styles.entityBadge, theme.terminal && styles.terminalEntityBadge, { backgroundColor: theme.surfaceRaised, borderColor: theme.border }]}
-            >
-              <AppText muted style={styles.entityBadgeText}>
-                @{person}
-              </AppText>
-            </View>
-          ))}
-          {memory.tags.map(tag => (
-            <View
-              key={tag}
-              style={[styles.entityBadge, theme.terminal && styles.terminalEntityBadge, { backgroundColor: theme.surfaceRaised, borderColor: theme.border }]}
-            >
-              <AppText muted style={styles.entityBadgeText}>
-                #{tag}
-              </AppText>
-            </View>
-          ))}
-          {memory.places.map(place => (
-            <View
-              key={place}
-              style={[styles.entityBadge, theme.terminal && styles.terminalEntityBadge, { backgroundColor: theme.surfaceRaised, borderColor: theme.border }]}
-            >
-              <AppText muted style={styles.entityBadgeText}>
-                &{place}
-              </AppText>
-            </View>
-          ))}
+      {badges.length > 0 && (
+        <View style={styles.badges}>
+          {badges.map(token => {
+            const style = [styles.badge, { backgroundColor: theme.surfaceRaised }, terminal];
+            const label = (
+              <AppText muted={token.startsWith('&')} contentDirection={textDirection(token, direction)}
+                style={styles.badgeText}>{token}</AppText>
+            );
+            return token.startsWith('&') ? (
+              <View key={token} style={style}>{label}</View>
+            ) : (
+              <Pressable key={token} accessibilityRole="button" hitSlop={3} onPress={() => onProfile(token)}
+                style={({ pressed }) => [style, pressed && styles.pressed]}>
+                {label}
+              </Pressable>
+            );
+          })}
         </View>
       )}
-
-      <AppText muted style={styles.date}>{formatDate(new Date(memory.occurredAt), timestampOptions)}</AppText>
-    </Card>
+    </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
-  terminalEntityBadge: { borderRadius: 0 },
-  memoryCard: { gap: 10, position: 'relative', overflow: 'hidden' },
-  expenseRibbon: { position: 'absolute', top: 0, start: 0 },
-  date: { fontSize: 10 },
-  entityRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 2,
-  },
-  entityBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-    borderWidth: 0.8,
-  },
-  entityBadgeText: {
-    fontSize: 10,
-    letterSpacing: 0.2,
-  },
+  card: { borderRadius: 16 },
+  body: { padding: 15, gap: 7 },
+  timestamp: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 8 },
+  date: { fontSize: 12, lineHeight: 18 },
+  amount: { fontSize: 21, lineHeight: 26, marginBottom: -3 },
+  text: { fontSize: 15, lineHeight: 23, flexShrink: 0 },
+  pressed: { opacity: 0.62 },
+  expand: { alignSelf: 'flex-start', paddingHorizontal: 15, paddingVertical: 9, marginTop: -10, marginBottom: 6 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingHorizontal: 15, paddingBottom: 14, marginTop: -3 },
+  badge: { maxWidth: '100%', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, justifyContent: 'center' },
+  badgeText: { fontSize: 12, lineHeight: 19 },
 });
