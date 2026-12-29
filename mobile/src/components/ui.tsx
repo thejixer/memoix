@@ -49,15 +49,17 @@ export function Page({
   const { theme } = useTheme();
   const { direction } = useLocale();
   const insets = useSafeAreaInsets();
+  // Sticky controls pin to the scroll view's top edge, so the inset must stay outside it.
+  const insetScrollView = scroll && !header && !!stickyHeaderIndices?.length;
   const safeAreaPadding = {
-    paddingTop: header ? 12 : 16 + insets.top,
+    paddingTop: header ? 12 : 16 + (insetScrollView ? 0 : insets.top),
     paddingBottom: footer ? 0 : 16 + insets.bottom,
   };
   const content = scroll ? (
     <ScrollView
       ref={scrollRef}
       stickyHeaderIndices={stickyHeaderIndices}
-      style={styles.fill}
+      style={[styles.fill, insetScrollView && { marginTop: insets.top }]}
       keyboardShouldPersistTaps="handled"
       onScroll={onScroll}
       scrollEventThrottle={scrollEventThrottle}

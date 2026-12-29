@@ -1,5 +1,11 @@
 # Memoix Changelog
 
+## [1.0.31] - 2026/12/29
+
+### FIX
+
+- Keep the Library tabs and search field below the status bar while scrolling.
+
 ## [1.0.30] - 2026/12/29
 
 ### ADD
