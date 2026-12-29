@@ -9,15 +9,16 @@ import {
   Text,
   TextInput,
   TextInputInstance,
+  TextInputProps,
   TextLayoutEvent,
   View,
 } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
 import { EntitySuggestion, getEntitySuggestions } from '../database';
 import { TextHighlight } from '../domain';
 import { useTheme } from '../theme';
 import { applyHighlight, normalizeHighlights, removeHighlight, updateHighlightsForTextChange } from '../textHighlights';
 import HighlightedText from './HighlightedText';
+import SearchInput from './SearchInput';
 import { AppText } from './ui';
 
 type Props = {
@@ -103,11 +104,10 @@ export default function EntityInput({
 }: Props) {
   const { direction, t } = useLocale();
   const contentDirection = textDirection(value, direction);
-  const inputDirection = multiline ? contentDirection : direction;
   const bidiStyle = {
-    direction: inputDirection,
+    direction: contentDirection,
     writingDirection: contentDirection,
-    textAlign: inputDirection === contentDirection ? 'left' as const : 'right' as const,
+    textAlign: 'left' as const,
   };
   const { theme, highlightsEnabled } = useTheme();
   const inputRef = useRef<TextInputInstance>(null);
@@ -263,19 +263,41 @@ export default function EntityInput({
     inputRef.current?.focus();
   };
 
-  const input = (
+  const inputProps = {
+    accessibilityLabel: label ?? t('editor.placeholder'),
+    value,
+    onChangeText: changeText,
+    onSubmitEditing: onSubmit,
+    autoFocus,
+    onFocus: () => {
+      setFocused(true);
+      onFocus?.();
+    },
+    onBlur: () => {
+      setFocused(false);
+      onBlur?.();
+    },
+  } satisfies TextInputProps;
+
+  const input = !multiline ? (
+    <SearchInput
+      {...inputProps}
+      ref={inputRef}
+      placeholder={placeholder ?? t('editor.placeholder')}
+      selection={{ start: Math.min(selection.start, value.length), end: Math.min(selection.end, value.length) }}
+      onSelectionChange={event => setSelection(event.nativeEvent.selection)}
+      onClear={onClear}
+      clearLabel={t('timeline.clearMarkers')}
+    />
+  ) : (
     <View
       onLayout={event => {
         setInputFrameHeight(event.nativeEvent.layout.height);
         setInputFrameWidth(event.nativeEvent.layout.width);
       }}
-      style={[
-        styles.inputFrame,
-        theme.terminal && styles.terminalSquare,
-        multiline && styles.writingArea,
-      ]}
+      style={[styles.writingArea, theme.terminal && styles.terminalSquare]}
     >
-      {Platform.OS !== 'android' && multiline && highlightsEnabled && highlights.length > 0 ? (
+      {Platform.OS !== 'android' && highlightsEnabled && highlights.length > 0 ? (
         <HighlightedText
           accessible={false}
           pointerEvents="none"
@@ -292,15 +314,9 @@ export default function EntityInput({
         />
       ) : null}
       <TextInput
+        {...inputProps}
         ref={inputRef}
-        accessibilityLabel={label ?? t('editor.placeholder')}
-        value={value}
-        onChangeText={changeText}
-        selection={multiline ? selection : {
-          start: Math.min(selection.start, value.length), end: Math.min(selection.end, value.length),
-        }}
-        onSubmitEditing={onSubmit}
-        returnKeyType={multiline ? undefined : 'search'}
+        selection={selection}
         onSelectionChange={event => {
           const nextSelection = event.nativeEvent.selection;
           const nextStart = Math.min(nextSelection.start, nextSelection.end);
@@ -315,41 +331,25 @@ export default function EntityInput({
           setInputScrollY(event.nativeEvent.contentOffset.y);
           setInputScrollX(event.nativeEvent.contentOffset.x);
         }}
-        onFocus={() => {
-          setFocused(true);
-          onFocus?.();
-        }}
-        onBlur={() => {
-          setFocused(false);
-          onBlur?.();
-        }}
-        multiline={multiline}
-        autoFocus={autoFocus}
-        placeholder={multiline ? label : placeholder ?? t('editor.placeholder')}
+        multiline
+        placeholder={label}
         placeholderTextColor={theme.muted}
         selectionColor={theme.green}
-        autoCapitalize={multiline ? 'sentences' : 'none'}
-        autoCorrect={multiline ? undefined : false}
+        autoCapitalize="sentences"
         style={[
-          styles.input,
+          styles.multiline,
           theme.terminal && styles.terminalSquare,
+          styles.writingText,
           {
-            color: multiline && highlightsEnabled && highlights.length > 0 && Platform.OS !== 'android'
+            color: highlightsEnabled && highlights.length > 0 && Platform.OS !== 'android'
               ? 'transparent'
               : theme.terminal ? theme.green : theme.white,
-            backgroundColor: multiline ? 'transparent' : theme.surface,
-            borderColor: multiline ? 'transparent' : theme.border,
             fontFamily: theme.font,
           },
-          !multiline && styles.searchInput,
-          !multiline && !theme.terminal && { borderWidth: 0, borderRadius: 15 },
-          !multiline && onClear && { paddingEnd: 44 },
-          multiline && styles.multiline,
-          multiline && styles.writingText,
           bidiStyle,
         ]}
       />
-      {Platform.OS === 'android' && multiline && highlightsEnabled && highlights.length > 0 ? (
+      {Platform.OS === 'android' && highlightsEnabled && highlights.length > 0 ? (
         <HighlightedText
           accessible={false}
           pointerEvents="none"
@@ -365,7 +365,7 @@ export default function EntityInput({
           ]}
         />
       ) : null}
-      {Platform.OS === 'android' && multiline && hasTextSelection ? (
+      {Platform.OS === 'android' && hasTextSelection ? (
         <Text
           accessible={false}
           pointerEvents="none"
@@ -375,7 +375,7 @@ export default function EntityInput({
           {value || ' '}
         </Text>
       ) : null}
-      {Platform.OS === 'android' && multiline && selectionAnchor ? (
+      {Platform.OS === 'android' && selectionAnchor ? (
         <Text
           accessible={false}
           pointerEvents="none"
@@ -386,22 +386,6 @@ export default function EntityInput({
           {selectionPrefix || ' '}
         </Text>
       ) : null}
-      {!multiline ? (
-        <View pointerEvents="none" style={styles.searchIcon}>
-          <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-            <Circle cx={10.8} cy={10.8} r={6.3} stroke={theme.muted} strokeWidth={2} />
-            <Path d="m15.5 15.5 5 5" stroke={theme.muted} strokeWidth={2} strokeLinecap="round" />
-          </Svg>
-        </View>
-      ) : null}
-      {!multiline && onClear && (
-        <Pressable accessibilityRole="button" accessibilityLabel={t('timeline.clearMarkers')}
-          onPress={onClear} style={styles.clear}>
-          <Svg width={18} height={18} viewBox="0 0 24 24">
-            <Path d="M6 6l12 12M6 18 18 6" stroke={theme.muted} strokeWidth={2} strokeLinecap="round" />
-          </Svg>
-        </Pressable>
-      )}
       {showAndroidHighlightMenu && highlightPalette.length > 0 ? (
         <View
           accessibilityRole="menu"
@@ -580,7 +564,6 @@ export function EntityMarkerDock({
 const styles = StyleSheet.create({
   terminalSquare: { borderRadius: 0 },
   container: { gap: 6 },
-  inputFrame: { position: 'relative' },
   highlightMirror: {
     position: 'absolute',
     top: 0,
@@ -596,22 +579,16 @@ const styles = StyleSheet.create({
   suggestionStrip: { flexGrow: 0, flexShrink: 0 },
   matches: { paddingHorizontal: 6, paddingBottom: 6, gap: 6 },
   match: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 12 },
-  input: {
-    borderWidth: 1,
+  multiline: {
+    ...StyleSheet.absoluteFill,
+    borderWidth: 0,
     borderRadius: 6,
+    borderColor: 'transparent',
     paddingHorizontal: 12,
     paddingVertical: 10,
     minHeight: 46,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  searchInput: { paddingStart: 38 },
-  searchIcon: { position: 'absolute', start: 12, top: 14 },
-  clear: { position: 'absolute', end: 0, top: 0, bottom: 0, width: 44, alignItems: 'center', justifyContent: 'center' },
-  multiline: {
-    ...StyleSheet.absoluteFill,
     textAlignVertical: 'top',
-    borderWidth: 0,
+    backgroundColor: 'transparent',
   },
   caretMirror: {
     position: 'absolute',

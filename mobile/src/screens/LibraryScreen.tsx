@@ -4,7 +4,8 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { useFocusEffect } from 'expo-router';
 import { getAppSetting, setAppSetting, getAvatarUri, getPeopleListPage, getTagsListPage, LibrarySort, PersonListItem, TagListItem } from '../database';
 import { Person, Tag } from '../domain';
-import { AppText, FloatingTextField, Page } from '../components/ui';
+import { AppText, Page } from '../components/ui';
+import SearchInput from '../components/SearchInput';
 import TabBar from '../components/TabBar';
 import { errorMessage, useLocale } from '../locale';
 import { useTheme } from '../theme';
@@ -149,23 +150,19 @@ export default function LibraryScreen({ onOpenPerson, onOpenTag }: {
           <AppText accent bold>{tab === 'persons' ? t('library.addPerson') : t('library.addTag')}</AppText>
         </Pressable>}
       </View>
-      <View style={[styles.controls, { backgroundColor: theme.background }]}>
+      <View style={[styles.controls, tab !== 'places' && styles.withSearch, { backgroundColor: theme.background }]}>
         <TabBar items={tabs} labels={{ persons: t('tabs.people'), tags: t('tabs.tags'), places: t('library.places') }}
           selected={tab} onSelect={selectTab} swipeEnabled segmented animated />
-        {tab !== 'places' && <View>
-          <FloatingTextField label={tab === 'persons' ? t('library.searchPeople') : t('library.searchTags')}
-            style={query ? { paddingEnd: 36 } : undefined}
-            value={query} onChangeText={value => {
+        {tab !== 'places' && <View style={styles.search}>
+          <SearchInput
+            placeholder={tab === 'persons' ? t('library.searchPeople') : t('library.searchTags')}
+            value={query}
+            onChangeText={value => {
               positions.current[tab] = 0;
               setQueries(previous => ({ ...previous, [tab]: value }));
-            }} icon={<Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-              <Circle cx={10} cy={10} r={6} stroke={theme.muted} strokeWidth={2} />
-              <Path d="m15 15 6 6" stroke={theme.muted} strokeWidth={2} />
-            </Svg>} />
-          {query.length > 0 && <Pressable accessibilityRole="button" accessibilityLabel={t('common.clearSearch')}
-            onPress={() => setQueries(previous => ({ ...previous, [tab]: '' }))} style={styles.clear}>
-            <AppText accent>×</AppText>
-          </Pressable>}
+            }}
+            onClear={query ? () => setQueries(previous => ({ ...previous, [tab]: '' })) : undefined}
+          />
         </View>}
       </View>
       <View {...pan.panHandlers} style={styles.body}>
@@ -251,8 +248,10 @@ const styles = StyleSheet.create({
   title: { fontSize: 24, lineHeight: 32, letterSpacing: -0.5, flexShrink: 1 },
   action: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
   pressed: { opacity: 0.65 },
-  controls: { gap: 10, paddingVertical: 6, zIndex: 2 },
-  clear: { position: 'absolute', end: 8, top: 8, width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  controls: { paddingVertical: 6, zIndex: 2 },
+  withSearch: { paddingBottom: 2 },
+  // The sticky header moves the controls' styles to its wrapper, so space the field directly.
+  search: { marginTop: 12 },
   body: { gap: 4, paddingBottom: 8 },
   summary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   menu: { position: 'absolute', top: 46, end: 0, zIndex: 4, borderWidth: 1, borderRadius: 12, padding: 6, elevation: 5 },

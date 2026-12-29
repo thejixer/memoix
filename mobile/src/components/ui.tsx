@@ -1,9 +1,7 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { textDirection, useLocale } from '../locale';
-import { ReactNode, RefObject, useEffect, useState } from 'react';
+import { useLocale } from '../locale';
+import { ReactNode, RefObject, useState } from 'react';
 import {
-  Animated,
-  Easing,
   KeyboardAvoidingView,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -212,199 +210,6 @@ export function TextField({
         multiline={multiline}
         {...props}
       />
-    </View>
-  );
-}
-
-export type FloatingTextFieldProps = Omit<TextInputProps, 'multiline'> & {
-  label?: string;
-  icon?: ReactNode;
-  error?: string;
-  multiline?: boolean;
-};
-
-export function FloatingTextField({
-  label,
-  placeholder,
-  icon,
-  error,
-  multiline = false,
-  style,
-  value,
-  defaultValue,
-  onChangeText,
-  onFocus,
-  onBlur,
-  ...props
-}: FloatingTextFieldProps) {
-  const { theme } = useTheme();
-  const { direction } = useLocale();
-  const [focused, setFocused] = useState(false);
-  const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue ?? '');
-  const fieldValue = value ?? uncontrolledValue;
-  const hasValue = fieldValue.length > 0;
-  const writingDirection = textDirection(fieldValue, direction);
-  const shouldFloatLabel = Boolean(
-    label && (placeholder || focused || hasValue),
-  );
-
-  return (
-    <FloatingFieldFrame
-      label={label}
-      floatLabel={shouldFloatLabel}
-      focused={focused}
-      error={error}
-      multiline={multiline}
-      icon={icon}
-      allowTerminalGlow={Platform.OS !== 'android'}
-    >
-      <TextInput
-        {...props}
-        accessibilityLabel={props.accessibilityLabel ?? label ?? placeholder}
-        value={value}
-        defaultValue={defaultValue}
-        placeholder={placeholder}
-        placeholderTextColor={theme.muted}
-        selectionColor={theme.green}
-        multiline={multiline}
-        onChangeText={nextValue => {
-          if (value === undefined) setUncontrolledValue(nextValue);
-          onChangeText?.(nextValue);
-        }}
-        onFocus={event => {
-          setFocused(true);
-          onFocus?.(event);
-        }}
-        onBlur={event => {
-          setFocused(false);
-          onBlur?.(event);
-        }}
-        style={[
-          styles.floatingInput,
-          theme.terminal && styles.terminalSquare,
-          multiline && styles.floatingInputMultiline,
-          { color: theme.white, fontFamily: theme.font, direction: writingDirection, writingDirection, textAlign: 'left' },
-          style,
-        ]}
-      />
-    </FloatingFieldFrame>
-  );
-}
-
-export function FloatingFieldFrame({
-  children,
-  label,
-  floatLabel = false,
-  focused = false,
-  error,
-  multiline = false,
-  icon,
-  compact = false,
-  outlined = true,
-  allowTerminalGlow = true,
-  labelOffset,
-}: {
-  children: ReactNode;
-  label?: string;
-  floatLabel?: boolean;
-  focused?: boolean;
-  error?: string;
-  multiline?: boolean;
-  icon?: ReactNode;
-  compact?: boolean;
-  outlined?: boolean;
-  allowTerminalGlow?: boolean;
-  labelOffset?: number;
-}) {
-  const { theme } = useTheme();
-  const hasError = Boolean(error);
-  const [labelProgress] = useState(
-    () => new Animated.Value(floatLabel ? 1 : 0),
-  );
-  const borderColor = hasError
-    ? theme.danger
-    : focused
-      ? theme.green
-      : theme.border;
-  const labelColor = hasError
-    ? theme.danger
-    : focused
-      ? theme.green
-      : theme.muted;
-
-  useEffect(() => {
-    const animation = Animated.timing(labelProgress, {
-      toValue: floatLabel ? 1 : 0,
-      duration: 180,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    });
-    animation.start();
-    return () => animation.stop();
-  }, [floatLabel, labelProgress]);
-
-  return (
-    <View style={styles.floatingField}>
-      <View
-        style={[
-          styles.floatingOutline,
-          !outlined && styles.floatingOutlinePlain,
-          compact && styles.compactFloatingOutline,
-          multiline && styles.floatingOutlineMultiline,
-          outlined && { backgroundColor: theme.surface, borderColor },
-          outlined && focused && !hasError && styles.floatingOutlineFocused,
-          theme.terminal && outlined && styles.terminalSquare,
-          theme.terminal && outlined && allowTerminalGlow && focused && !hasError && styles.terminalGlow,
-        ]}
-      >
-        {icon ? (
-          <View
-            pointerEvents="none"
-            style={[
-              styles.floatingIcon,
-              multiline && styles.floatingIconMultiline,
-            ]}
-          >
-            {icon}
-          </View>
-        ) : null}
-        {children}
-      </View>
-      {label ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.floatingLabel,
-            {
-              start: icon ? 39 : (labelOffset ?? 12),
-              backgroundColor: theme.surface,
-            },
-            {
-              opacity: labelProgress.interpolate({
-                inputRange: [0, 1],
-                outputRange: [0.94, 1],
-              }),
-              transform: [
-                {
-                  translateY: labelProgress.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [17, -7],
-                  }),
-                },
-              ],
-            },
-          ]}
-        >
-          <AppText bold={focused || hasError} style={{ color: labelColor }}>
-            {label}
-          </AppText>
-        </Animated.View>
-      ) : null}
-      {error ? (
-        <AppText style={[styles.floatingError, { color: theme.danger }]}>
-          {error}
-        </AppText>
-      ) : null}
     </View>
   );
 }
@@ -755,13 +560,6 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   terminalOutline: { borderRadius: 0 },
-  terminalGlow: {
-    shadowColor: '#33FF33',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.28,
-    shadowRadius: 4,
-    elevation: 2,
-  },
   terminalChip: { borderRadius: 0 },
   terminalSquare: { borderRadius: 0 },
   buttonDisabled: { opacity: 0.4 },
@@ -804,56 +602,6 @@ const styles = StyleSheet.create({
   smallCompactDateLabel: { fontSize: 7, lineHeight: 9 },
   smallCompactDateText: { fontSize: 9, lineHeight: 12 },
   fieldLabel: { fontSize: 11 },
-  floatingField: { gap: 5, overflow: 'visible' },
-  floatingOutline: {
-    minHeight: 54,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  floatingOutlinePlain: {
-    minHeight: 0,
-    borderWidth: 0,
-    borderRadius: 0,
-    paddingHorizontal: 0,
-    backgroundColor: 'transparent',
-    flexDirection: 'column',
-    alignItems: 'stretch',
-  },
-  compactFloatingOutline: { minHeight: 50 },
-  floatingOutlineFocused: { borderWidth: 2 },
-  floatingOutlineMultiline: { minHeight: 112, alignItems: 'stretch' },
-  floatingIcon: {
-    width: 20,
-    minHeight: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginEnd: 8,
-  },
-  floatingIconMultiline: { minHeight: 0, justifyContent: 'flex-start', paddingTop: 13 },
-  floatingInput: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 52,
-    paddingHorizontal: 0,
-    paddingVertical: 0,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  floatingInputMultiline: {
-    minHeight: 108,
-    paddingVertical: 13,
-    textAlignVertical: 'top',
-  },
-  floatingLabel: {
-    position: 'absolute',
-    top: 0,
-    zIndex: 1,
-    paddingHorizontal: 4,
-  },
-  floatingError: { fontSize: 11, lineHeight: 16, paddingHorizontal: 12 },
   kpiCard: {
     position: 'relative',
     width: '48%',

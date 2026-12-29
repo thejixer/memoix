@@ -1,5 +1,15 @@
 # Memoix Changelog
 
+## [1.0.29] - 2026/12/29
+
+### FIX
+
+- Match the Library search field to the height of the tabs, add space between them, and replace the floating label with a placeholder.
+
+### REFACTOR
+
+- Share the search field between Memories and Library and remove the unused floating input.
+
 ## [1.0.28] - 2026/12/29
 
 ### ADD
