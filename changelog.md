@@ -1,5 +1,15 @@
 # Memoix Changelog
 
+## [1.0.27] - 2026/12/29
+
+### ADD
+
+- Show the timeline’s memory count and Newest/Oldest arrow control on person and tag profiles.
+
+### REFACTOR
+
+- Share the count and sort header across the timeline and profile memory lists.
+
 ## [1.0.26] - 2026/12/28
 
 ### ADD

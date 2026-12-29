@@ -2,7 +2,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import MemoryCard from '../components/MemoryCard';
-import MemorySortToggle from '../components/MemorySortToggle';
+import MemoryListHeader from '../components/MemoryListHeader';
 import { ProfileAction, ProfileAvatar, ProfileIcon } from '../components/ProfileControls';
 import TopEntities from '../components/TopEntities';
 import { AppText, BackButton, Page } from '../components/ui';
@@ -60,7 +60,7 @@ export default function ProfileScreen({ kind }: { kind: ProfileKind }) {
 
 function ProfileMemories({ kind, profile }: { kind: ProfileKind; profile: Profile }) {
   const router = useRouter();
-  const { t, direction, formatNumber } = useLocale();
+  const { t, direction } = useLocale();
   const reducedMotion = useReducedMotion();
   const openProfile = useProfileNavigation();
   const { id } = profile;
@@ -118,13 +118,7 @@ function ProfileMemories({ kind, profile }: { kind: ProfileKind; profile: Profil
       <TopEntities tags={list.summary?.topTags ?? []} mentions={list.summary?.topPeople ?? []}
         onSelect={openProfile} />
       <View style={styles.list}>
-        <View style={styles.section}>
-          <AppText bold style={styles.sectionTitle}>{t('tabs.memories')}</AppText>
-          <View style={styles.count}>
-            {list.summary && <AppText muted>{formatNumber(list.totalMemories)}</AppText>}
-          </View>
-          {list.totalMemories > 1 && <MemorySortToggle order={list.sortOrder} onToggle={list.toggleSortOrder} />}
-        </View>
+        <MemoryListHeader count={list.totalMemories} order={list.sortOrder} onToggle={list.toggleSortOrder} />
         {list.failure ? <AppText muted>{errorMessage(list.failure, t)}</AppText>
           : list.memories.length === 0 && (
             <AppText muted>{t(list.loading ? 'timeline.loading' : 'memory.noLinked')}</AppText>
@@ -194,7 +188,4 @@ const styles = StyleSheet.create({
   detailValues: { gap: 10, paddingBottom: 14 },
   value: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 8 },
   list: { gap: 10 },
-  section: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 36 },
-  sectionTitle: { fontSize: 17, lineHeight: 24, flexShrink: 1 },
-  count: { flex: 1 },
 });

@@ -7,6 +7,7 @@ import { ActivityPosition } from '../components/ActivityHeatmap';
 import EntityInput, { EntityMarkerControls, EntityMarkerDock } from '../components/EntityInput';
 import MemoryAnalytics from '../components/MemoryAnalytics';
 import MemoryCard from '../components/MemoryCard';
+import MemoryListHeader from '../components/MemoryListHeader';
 import { ProfileIcon } from '../components/ProfileControls';
 import TabBar from '../components/TabBar';
 import TimelineHeader from '../components/TimelineHeader';
@@ -168,24 +169,7 @@ export default function MemoriesScreen({ onEdit }: { onEdit: (memory: Memory) =>
           {birthdays.length > 0 && <Birthdays birthdays={birthdays} openProfile={openProfile} />}
           {list.failure ? <AppText muted>{errorMessage(list.failure, t)}</AppText>
             : !list.memories.length ? <AppText muted>{t(list.loading ? 'timeline.loading' : 'timeline.noMatches')}</AppText>
-            : (
-              <View style={styles.countRow}>
-                <AppText muted style={styles.shrink}>
-                  {t(list.totalMemories === 1 ? 'timeline.single' : 'timeline.count', { count: list.totalMemories })}
-                </AppText>
-                {list.totalMemories > 1 && (
-                  <Pressable accessibilityRole="button" onPress={list.toggleSortOrder}
-                    accessibilityLabel={t(list.sortOrder === 'newest' ? 'memory.newestFirst' : 'memory.oldestFirst')}
-                    style={({ pressed }) => [styles.sort, pressed && styles.pressed]}>
-                    <AppText accent bold>{t(`timeline.${list.sortOrder}`)}</AppText>
-                    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-                      <Path d={list.sortOrder === 'newest' ? 'M12 3v18m-7-7 7 7 7-7' : 'M12 21V3m-7 7 7-7 7 7'}
-                        stroke={theme.green} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-                    </Svg>
-                  </Pressable>
-                )}
-              </View>
-            )}
+            : <MemoryListHeader count={list.totalMemories} order={list.sortOrder} onToggle={list.toggleSortOrder} />}
           {list.memories.map(memory => (
             <MemoryCard key={memory.id} memory={memory} excluded={excluded}
               onEdit={onEdit} onProfile={openProfile} reducedMotion={reducedMotion} />
@@ -243,8 +227,6 @@ const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   back: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 },
   list: { gap: 10 },
-  countRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  sort: { minHeight: 40, flexDirection: 'row', gap: 5, alignItems: 'center' },
   birthdays: { borderRadius: 14, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
   birthday: { minHeight: 44, paddingVertical: 9, justifyContent: 'center' },
   pressed: { opacity: 0.6 },
