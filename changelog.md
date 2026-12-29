@@ -1,5 +1,16 @@
 # Memoix Changelog
 
+## [1.0.30] - 2026/12/29
+
+### ADD
+
+- Share the sticky date selector and bottom sheet between Memories and Spend. Spend opens on This week and now also offers Today, This year and All time.
+- Preview a date range in the sheet before tapping Apply, or dismiss it to keep the current range and selected chart day.
+
+### REFACTOR
+
+- Remove Spend’s inline date fields and their unused translations. Document the shared date controls in the README.
+
 ## [1.0.29] - 2026/12/29
 
 ### FIX

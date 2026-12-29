@@ -1,33 +1,37 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollViewInstance, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
+import DateRangeHeader, { useCompactHeader } from '../components/DateRangeHeader';
 import { DailyLineChart, useChartGuides } from '../components/ExpenseCharts';
-import { AppText, DateFilterField, Page } from '../components/ui';
+import { AppText, Page } from '../components/ui';
 import { ExpenseAnalytics, getExpenseAnalytics, getExpensesOnDate } from '../database';
 import { DayTotal, Memory } from '../domain';
-import { dailyStatistics, ExpensePreset, expenseRange, initialExpenseDay } from '../expenseAnalytics';
+import { dailyStatistics, initialExpenseDay } from '../expenseAnalytics';
 import { errorMessage, useLocale } from '../locale';
+import { useReducedMotion } from '../motion';
 import { useTheme } from '../theme';
+import { Bounds, periodBounds } from '../timeline';
 
 const EXPENSES_BATCH_SIZE = 40;
-const periods = ['week', 'month', 'last30', 'custom'] as const;
-type Range = { preset: ExpensePreset | 'custom'; since: string; until: string };
 
 function localDay(key: string) {
   return new Date(`${key}T12:00:00`);
 }
 
 export default function ExpenseAnalyticsScreen() {
-  const { calendar, formatDate, t } = useLocale();
-  const { weekStartsOn, theme } = useTheme();
-  const [range, setRange] = useState<Range | null>(null);
+  const { calendar, t } = useLocale();
+  const { weekStartsOn } = useTheme();
+  const reducedMotion = useReducedMotion();
+  const { compact, updateCompact } = useCompactHeader(reducedMotion);
+  const scroll = useRef<ScrollViewInstance>(null);
+  const [range, setRange] = useState<Bounds | null>(null);
   const [analytics, setAnalytics] = useState<ExpenseAnalytics | null>(null);
   const [selected, setSelected] = useState<DayTotal>();
   const [failure, setFailure] = useState<Error | null>(null);
 
   const guides = useChartGuides();
-  const changeRange = useCallback((next: Range) => {
+  const changeRange = useCallback((next: Bounds) => {
     setRange(next);
     setFailure(null);
     setAnalytics(null);
@@ -35,14 +39,14 @@ export default function ExpenseAnalyticsScreen() {
   }, []);
 
   useFocusEffect(useCallback(() => {
-    changeRange({ preset: 'week', ...expenseRange('week', calendar, weekStartsOn) });
+    changeRange(periodBounds('week', calendar, weekStartsOn));
     return () => setRange(null);
   }, [calendar, changeRange, weekStartsOn]));
 
   useEffect(() => {
     if (!range) return;
     let active = true;
-    const fallback = expenseRange('week', calendar, weekStartsOn);
+    const fallback = periodBounds('week', calendar, weekStartsOn);
     getExpenseAnalytics(range.since, range.until, fallback.since, fallback.until)
       .then(result => {
         if (!active) return;
@@ -57,49 +61,17 @@ export default function ExpenseAnalyticsScreen() {
 
   const days = analytics?.days;
   const stats = useMemo(() => dailyStatistics(days ?? []), [days]);
-  const choosePeriod = (preset: Range['preset']) => {
-    if (!range || range.preset === preset) return;
-    changeRange(preset === 'custom'
-      ? { ...range, preset }
-      : { preset, ...expenseRange(preset, calendar, weekStartsOn) });
-  };
+  function applyDates(next: Bounds) {
+    if (!failure && next.since === range?.since && next.until === range.until) return;
+    changeRange(next);
+    scroll.current?.scrollTo({ y: 0, animated: !reducedMotion });
+  }
 
-  const shortDate = (key: string) => range?.preset === 'custom'
-    ? formatDate(localDay(key))
-    : formatDate(localDay(key), { day: 'numeric', month: 'short' });
   return (
-    <Page style={styles.page}>
-      <View style={styles.header}>
-        <AppText bold style={styles.title}>{t('expenses.title')}</AppText>
-        {days?.length ? (
-          <Pressable onPress={() => choosePeriod('custom')} accessibilityRole="button" disabled={range?.preset === 'custom'}
-            style={styles.calendarButton}>
-            <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-              <Path d="M7 3v4m10-4v4M3 10h18M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2Z"
-                stroke={theme.green} strokeWidth={1.7} strokeLinecap="round" />
-            </Svg>
-            <AppText accent style={styles.rangeLabel}>
-              {days.length === 1 ? shortDate(days[0].date)
-                : `${shortDate(days[0].date)} – ${shortDate(days[days.length - 1].date)}`}
-            </AppText>
-          </Pressable>
-        ) : null}
-      </View>
-      {range ? (
-        <View style={styles.filters}>
-          <Segments items={periods} selected={range.preset} onSelect={choosePeriod}
-            label={period => t(`expenses.${period}`)} />
-          {range.preset === 'custom' ? (
-            <View style={styles.row}>
-              {(['since', 'until'] as const).map(bound => (
-                <DateFilterField key={bound} compact clearInside showYear weekStartsOn={weekStartsOn}
-                  label={t(`common.${bound}`)} value={range[bound]}
-                  onChange={value => changeRange({ ...range, [bound]: value })} />
-              ))}
-            </View>
-          ) : null}
-        </View>
-      ) : null}
+    <Page style={styles.page} scrollRef={scroll} scrollEventThrottle={32}
+      onScroll={event => updateCompact(event.nativeEvent.contentOffset.y)}
+      header={range && <DateRangeHeader title={t('expenses.title')} compact={compact} bounds={range}
+        onApply={applyDates} reducedMotion={reducedMotion} />}>
       {failure ? <AppText>{errorMessage(failure, t)}</AppText> : !analytics ? (
         <AppText muted>{t('expenses.loading')}</AppText>
       ) : (
@@ -123,17 +95,14 @@ function Segments<T extends string>({ items, selected, label, onSelect }: {
   onSelect: (item: T) => void;
 }) {
   const { theme } = useTheme();
-  const { width, fontScale } = useWindowDimensions();
-  // Allow room for the longest translated period, including its selected weight.
-  const twoRows = items.length === 4 && (width - 38) / fontScale < 4 * 86;
   return (
-    <View accessibilityRole="tablist" style={[styles.segments, twoRows && styles.wrap, {
+    <View accessibilityRole="tablist" style={[styles.segments, {
       backgroundColor: theme.surface, borderRadius: theme.terminal ? 0 : 13,
     }]}>
       {items.map(item => (
         <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: item === selected }}
           onPress={() => onSelect(item)}
-          style={[styles.segment, twoRows && styles.half, item === selected && {
+          style={[styles.segment, item === selected && {
             borderRadius: theme.terminal ? 0 : 10, backgroundColor: `${theme.green}20`,
           }]}>
           <AppText bold={item === selected} accent={item === selected}
@@ -313,14 +282,8 @@ function Breakdown({ analytics }: { analytics: ExpenseAnalytics }) {
 const styles = StyleSheet.create({
   page: { gap: 16 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 },
-  title: { fontSize: 24, lineHeight: 32, letterSpacing: -0.5 },
   section: { fontSize: 17, lineHeight: 24 },
-  calendarButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, maxWidth: '100%' },
-  rangeLabel: { fontSize: 12, flexShrink: 1 },
-  filters: { gap: 10, marginTop: -8 },
   segments: { flexDirection: 'row', padding: 3 },
-  wrap: { flexWrap: 'wrap' },
-  half: { flexBasis: '50%' },
   segment: { flexGrow: 1, flexShrink: 1, alignItems: 'center', justifyContent: 'center', minHeight: 38, paddingHorizontal: 4 },
   segmentText: { textAlign: 'center', fontSize: 12, lineHeight: 17 },
   summary: { gap: 12 },

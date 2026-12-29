@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import { calendarParts } from '../calendar';
 import { localDateKey } from '../domain';
 import { useLocale } from '../locale';
+import { animateExpansion } from '../motion';
 import { useTheme } from '../theme';
 import { Bounds, orderedBounds, periodBounds, periods } from '../timeline';
 import { ProfileAction } from './ProfileControls';
@@ -33,14 +34,25 @@ function useRangeLabel({ since, until }: Bounds) {
   return since === until ? label(since) : label(since) + ' – ' + label(until);
 }
 
-export default function TimelineHeader({ compact, ...props }: Props & { compact: boolean }) {
+export function useCompactHeader(reducedMotion: boolean) {
+  const [compact, setCompact] = useState(false);
+  function updateCompact(y: number) {
+    if (compact ? y < 12 : y > 48) {
+      animateExpansion(reducedMotion);
+      setCompact(!compact);
+    }
+  }
+  return { compact, updateCompact };
+}
+
+export default function DateRangeHeader({ title, compact, ...props }: Props & { title: string; compact: boolean }) {
   const { theme } = useTheme();
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const label = useRangeLabel(props.bounds);
   return (
     <View style={[styles.header, compact && styles.compact]}>
-      <AppText bold style={compact ? styles.smallTitle : styles.title}>{t('tabs.memories')}</AppText>
+      <AppText bold style={compact ? styles.smallTitle : styles.title}>{title}</AppText>
       <Pressable accessibilityRole="button" onPress={() => { Keyboard.dismiss(); setOpen(true); }}
         accessibilityLabel={t('common.labelValue', { label: t('timeline.range'), value: label })}
         style={({ pressed }) => [styles.calendar, pressed && styles.pressed]}>

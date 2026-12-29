@@ -365,122 +365,6 @@ export function OptionalDateField({
   );
 }
 
-export function DateFilterField({
-  label,
-  value,
-  onChange,
-  compact = false,
-  clearInside = false,
-  showYear = false,
-  small = false,
-  weekStartsOn = 0,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  compact?: boolean;
-  clearInside?: boolean;
-  showYear?: boolean;
-  small?: boolean;
-  weekStartsOn?: number;
-}) {
-  const { theme } = useTheme();
-  const { t, formatDate } = useLocale();
-  const [open, setOpen] = useState(false);
-  const selected = value ? new Date(`${value}T12:00:00`) : new Date();
-
-  const onPickerChange = (date: Date) => {
-    setOpen(false);
-    const year = String(date.getFullYear()).padStart(4, '0');
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    onChange(`${year}-${month}-${day}`);
-  };
-
-  return (
-    <View style={[styles.field, compact && styles.compactDateField, small && styles.smallCompactDateField]}>
-      <View style={[styles.dateFilterRow, compact && styles.compactDateRow]}>
-        <View style={[compact && clearInside && styles.compactDateButtonWrap]}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('common.dateField', { label })}
-            style={[
-              styles.input,
-              inputThemeStyle(theme),
-              compact && styles.compactDateInput,
-              small && styles.smallCompactDateInput,
-              compact && clearInside && styles.compactDateInputWithClear,
-            ]}
-            onPress={() => setOpen(true)}
-            onLongPress={() => value && onChange('')}
-          >
-            {compact ? (
-              <View style={styles.compactDateContent}>
-                <Svg width={small ? 14 : 16} height={small ? 14 : 16} viewBox="0 0 24 24" fill="none">
-                  <Path
-                    d="M7 3v3m10-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"
-                    stroke={theme.green}
-                    strokeWidth={1.8}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </Svg>
-                <View style={styles.compactDateLabels}>
-                  <AppText muted numberOfLines={1} style={[styles.compactDateLabel, small && styles.smallCompactDateLabel]}>
-                    {label}
-                  </AppText>
-                  <AppText numberOfLines={1} style={[styles.compactDateText, small && styles.smallCompactDateText]}>
-                    {value
-                      ? formatDate(selected, {
-                          month: 'numeric',
-                          day: 'numeric',
-                          ...(showYear ? { year: 'numeric' as const } : {}),
-                        })
-                      : '—'}
-                  </AppText>
-                </View>
-              </View>
-            ) : (
-              <AppText numberOfLines={1}>{t('common.labelValue', { label, value: value ? formatDate(selected) : t('common.notAvailable') })}</AppText>
-            )}
-          </Pressable>
-          {compact && clearInside && value ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('common.clearField', { label })}
-              onPress={() => onChange('')}
-              style={styles.compactDateClearInside}
-              hitSlop={2}
-            >
-              <AppText accent style={styles.compactDateClearIcon}>×</AppText>
-            </Pressable>
-          ) : null}
-        </View>
-        {!(compact && clearInside) && value ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('common.clearField', { label })}
-            onPress={() => onChange('')}
-            style={compact ? styles.clearDateCompact : styles.clearDate}
-          >
-            <AppText accent style={compact && styles.compactDateText}>×</AppText>
-          </Pressable>
-        ) : null}
-      </View>
-      {open && (
-        <LocalizedDatePicker
-          label={label}
-          value={selected}
-          weekStartsOn={weekStartsOn}
-          onCancel={() => setOpen(false)}
-          onSelect={onPickerChange}
-        />
-      )}
-    </View>
-  );
-}
-
-
 export function Chip({
   title,
   onPress,
@@ -565,42 +449,9 @@ const styles = StyleSheet.create({
   buttonDisabled: { opacity: 0.4 },
   pressed: { opacity: 0.7 },
   field: { gap: 6, flex: 1 },
-  dateFilterRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   optionalDateRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   optionalDatePicker: { flex: 1, minWidth: 0, paddingVertical: 12, gap: 3 },
   clearDate: { paddingHorizontal: 4, paddingVertical: 8 },
-  clearDateCompact: { paddingHorizontal: 4, paddingVertical: 4 },
-  compactDateField: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
-  compactDateRow: { flex: 1, minWidth: 0 },
-  compactDateButtonWrap: { flex: 1, minWidth: 0, position: 'relative' },
-  compactDateInput: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 42,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  compactDateInputWithClear: { paddingEnd: 34 },
-  compactDateClearInside: {
-    position: 'absolute',
-    top: 0,
-    end: 0,
-    width: 34,
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  compactDateClearIcon: { fontSize: 20, lineHeight: 24 },
-  smallCompactDateField: { gap: 0 },
-  smallCompactDateInput: { minHeight: 38, paddingHorizontal: 4, paddingVertical: 4 },
-  compactDateContent: { flexDirection: 'row', alignItems: 'center', gap: 5, flex: 1, minWidth: 0 },
-  compactDateLabels: { flex: 1, minWidth: 0 },
-  compactDateLabel: { fontSize: 8, lineHeight: 10 },
-  compactDateText: { fontSize: 10, lineHeight: 13 },
-  smallCompactDateLabel: { fontSize: 7, lineHeight: 9 },
-  smallCompactDateText: { fontSize: 9, lineHeight: 12 },
   fieldLabel: { fontSize: 11 },
   kpiCard: {
     position: 'relative',

@@ -4,13 +4,13 @@ import { Keyboard, Pressable, ScrollViewInstance, StyleSheet, View } from 'react
 import Svg, { Path } from 'react-native-svg';
 import { Calendar } from '../calendar';
 import { ActivityPosition } from '../components/ActivityHeatmap';
+import DateRangeHeader, { useCompactHeader } from '../components/DateRangeHeader';
 import EntityInput, { EntityMarkerControls, EntityMarkerDock } from '../components/EntityInput';
 import MemoryAnalytics from '../components/MemoryAnalytics';
 import MemoryCard from '../components/MemoryCard';
 import MemoryListHeader from '../components/MemoryListHeader';
 import { ProfileIcon } from '../components/ProfileControls';
 import TabBar from '../components/TabBar';
-import TimelineHeader from '../components/TimelineHeader';
 import TopEntities from '../components/TopEntities';
 import { AppText, Page } from '../components/ui';
 import { getBirthdayPeople, getMemoryPage, getMemoryTopEntities } from '../database';
@@ -37,7 +37,7 @@ export default function MemoriesScreen({ onEdit }: { onEdit: (memory: Memory) =>
   const scroll = useRef<ScrollViewInstance>(null);
   const y = useRef(0);
   const restoreY = useRef<number | null>(null);
-  const [compact, setCompact] = useState(false);
+  const { compact, updateCompact } = useCompactHeader(reducedMotion);
   const [focused, setFocused] = useState(false);
   const [tab, setTab] = useState<Tab>('memories');
   const [draft, setDraft] = useState('');
@@ -118,7 +118,8 @@ export default function MemoriesScreen({ onEdit }: { onEdit: (memory: Memory) =>
 
   return (
     <Page keyboardAware scrollRef={scroll} scrollEventThrottle={32}
-      header={<TimelineHeader compact={compact} bounds={bounds} onApply={applyDates} reducedMotion={reducedMotion} />}
+      header={<DateRangeHeader title={t('tabs.memories')} compact={compact} bounds={bounds}
+        onApply={applyDates} reducedMotion={reducedMotion} />}
       footer={focused && keyboardOpen ? (
         <View style={styles.dock}>
           <EntityMarkerDock onSelect={marker => markerControls.current?.insertMarker(marker)} />
@@ -126,10 +127,7 @@ export default function MemoriesScreen({ onEdit }: { onEdit: (memory: Memory) =>
       ) : undefined}
       onScroll={event => {
         y.current = event.nativeEvent.contentOffset.y;
-        if (compact ? y.current < 12 : y.current > 48) {
-          animateExpansion(reducedMotion);
-          setCompact(!compact);
-        }
+        updateCompact(y.current);
         if (tab === 'memories') void list.onScroll(event);
       }}>
       <EntityInput value={draft} label={t('timeline.filterBy')} markerControlsRef={markerControls}
