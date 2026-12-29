@@ -1,5 +1,12 @@
 import { entityColorsByTheme, ThemeName } from './theme';
 
+// Cards have the immutable place marker, but not the database ID.
+export function placeColor(theme: ThemeName, name: string) {
+  let hash = 0;
+  for (const character of name) hash = (hash * 31 + character.charCodeAt(0)) | 0;
+  return entityColor(theme, 'tag', Math.abs(hash) + 1);
+}
+
 export function entityColor(theme: ThemeName, kind: 'tag' | 'person', id: number): string {
   if (theme === 'Legacy') {
     const greens = kind === 'tag'

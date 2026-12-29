@@ -12,6 +12,7 @@ const paths = {
   check: 'M4 12l5 5L20 6',
   down: 'M6 9l6 6 6-6',
   up: 'M6 15l6-6 6 6',
+  pin: 'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0z M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
 };
 
 export function ProfileIcon({ name, color, size = 22 }: {
@@ -44,10 +45,11 @@ export function ProfileAction({ name, label, onPress, disabled }: {
   );
 }
 
-export function ProfileAvatar({ uri, initial, size = 64 }: {
+export function ProfileAvatar({ uri, initial, size = 64, pinColor }: {
   uri?: string | null;
   initial: string;
   size?: number;
+  pinColor?: string;
 }) {
   const { theme } = useTheme();
   const frame = {
@@ -55,6 +57,11 @@ export function ProfileAvatar({ uri, initial, size = 64 }: {
     borderWidth: theme.terminal ? 1 : 0, borderColor: theme.green,
   };
   if (uri) return <Image source={{ uri }} style={frame} />;
+  if (pinColor) return (
+    <View style={[frame, styles.center, { backgroundColor: pinColor + '1B', borderColor: pinColor }]}>
+      <ProfileIcon name="pin" color={pinColor} size={size / 2} />
+    </View>
+  );
   return (
     <View style={[frame, styles.center, { backgroundColor: theme.green + '1B' }]}>
       <AppText accent bold style={{ fontSize: size * 0.42, lineHeight: size * 0.6 }}>

@@ -16,18 +16,20 @@ import {
   MemoryType,
   TextHighlight,
   Person,
+  Place,
   Tag,
   extractEntities,
   localDateKey,
 } from './domain';
 import { LocalizedError, Translate } from './locale';
+import type { ProfileKind } from './profile';
 import { LibrarySort, libraryOrder, normalizeLibrarySearch } from './library';
 import { DEFAULT_HIGHLIGHT_COLORS, normalizeHighlights } from './textHighlights';
 
 export type { LibrarySort } from './library';
 
 const DATABASE_NAME = 'memoix.db';
-const DATABASE_VERSION = 4;
+const DATABASE_VERSION = 5;
 const BACKUP_DIRECTORY_FILE = 'memoix-backup-directory.txt';
 const AVATAR_DIRECTORY = 'avatars';
 let database: SQLite.SQLiteDatabase | null = null;
@@ -64,7 +66,7 @@ async function removeAvatar(path: string | null): Promise<void> {
 export type MemoryPage = { items: Memory[]; total: number };
 export type MemorySortOrder = 'newest' | 'oldest';
 export type PersonListItem = { person: Person; count: number };
-export type TagListItem = { tag: Tag; count: number };
+export type LibraryChip = { id: number; name: string; displayName: string; memory_count: number };
 export type PageResult<T> = { items: T[]; total: number };
 export type EntitySuggestion = { token: string; label: string };
 export type EntityMemoryOverview = {
@@ -117,6 +119,17 @@ export async function selectBackupDirectory(): Promise<boolean> {
   return true;
 }
 
+// Startup and restore both need to upgrade place rows created before version 5.
+async function ensurePlaceDetails(db: SQLite.SQLiteDatabase) {
+  const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(places)');
+  if (!columns.some(column => column.name === 'display_name')) {
+    await db.execAsync("ALTER TABLE places ADD COLUMN display_name TEXT NOT NULL DEFAULT ''");
+  }
+  if (!columns.some(column => column.name === 'description')) {
+    await db.execAsync("ALTER TABLE places ADD COLUMN description TEXT NOT NULL DEFAULT ''");
+  }
+}
+
 async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
   if (!database) {
     database = await SQLite.openDatabaseAsync(DATABASE_NAME);
@@ -148,7 +161,9 @@ async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
       );
       CREATE TABLE IF NOT EXISTS places (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL UNIQUE COLLATE NOCASE
+        name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        display_name TEXT NOT NULL DEFAULT '',
+        description TEXT NOT NULL DEFAULT ''
       );
       CREATE TABLE IF NOT EXISTS memory_tags (
         memory_id INTEGER NOT NULL REFERENCES memories(id) ON DELETE CASCADE,
@@ -187,13 +202,14 @@ async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
     if (!columnNames.has('avatar_path')) {
       await database.execAsync('ALTER TABLE people ADD COLUMN avatar_path TEXT');
     }
-    if (version?.user_version && version.user_version < DATABASE_VERSION) {
+    if (version?.user_version && version.user_version < 4) {
       const latestColumns = new Set(
         (await database.getAllAsync<{ name: string }>('PRAGMA table_info(people)')).map(column => column.name),
       );
       if (latestColumns.has('avatar_base64')) await database.execAsync('ALTER TABLE people DROP COLUMN avatar_base64');
       if (latestColumns.has('avatar_mime_type')) await database.execAsync('ALTER TABLE people DROP COLUMN avatar_mime_type');
     }
+    await ensurePlaceDetails(database);
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION};`);
   }
   return database;
@@ -378,39 +394,37 @@ export async function getPeopleListPage(
   };
 }
 
-export async function getTagsListPage(
+export async function getLibraryChips(
+  tab: 'tags' | 'places',
   query: string,
   limit: number,
   offset: number,
   sort: LibrarySort = 'most',
-): Promise<PageResult<TagListItem>> {
+): Promise<PageResult<LibraryChip>> {
   const db = await getDatabase();
   const search = containsPattern(normalizeLibrarySearch(query));
-  const predicate = `lower(t.name) LIKE ? ESCAPE '\\'`;
-  const [count, rows] = await Promise.all([
+  const places = tab === 'places';
+  const displayName = places ? 'e.display_name' : "''";
+  const name = places ? "COALESCE(NULLIF(trim(e.display_name), ''), e.name)" : 'e.name';
+  const predicate = `lower(${places ? "e.display_name || ' ' || e.name" : 'e.name'}) LIKE ? ESCAPE '\\'`;
+  const [count, items] = await Promise.all([
     db.getFirstAsync<{ total: number }>(
-      `SELECT COUNT(*) AS total FROM tags t WHERE ${predicate}`,
+      `SELECT COUNT(*) AS total FROM ${tab} e WHERE ${predicate}`,
       search,
     ),
-    db.getAllAsync<{ id: number; name: string; memory_count: number }>(
-      `SELECT t.id, t.name, COUNT(DISTINCT mt.memory_id) AS memory_count
-       FROM tags t LEFT JOIN memory_tags mt ON mt.tag_id = t.id
+    db.getAllAsync<LibraryChip>(
+      `SELECT e.id, e.name, ${displayName} AS displayName, COUNT(m.memory_id) AS memory_count
+       FROM ${tab} e LEFT JOIN memory_${tab} m ON m.${places ? 'place_id' : 'tag_id'} = e.id
        WHERE ${predicate}
-       GROUP BY t.id
-       ORDER BY ${libraryOrder(sort, 't.name', 't.id')}
+       GROUP BY e.id
+       ORDER BY ${libraryOrder(sort, name, 'e.id')}
        LIMIT ? OFFSET ?`,
       search,
       Math.max(1, Math.floor(limit)),
       Math.max(0, Math.floor(offset)),
     ),
   ]);
-  return {
-    items: rows.map(row => ({
-      tag: { id: row.id, name: row.name },
-      count: row.memory_count,
-    })),
-    total: count?.total ?? 0,
-  };
+  return { items, total: count?.total ?? 0 };
 }
 
 function dateBound(value: string, endOfDay = false): string | null {
@@ -738,7 +752,8 @@ export async function getEntitySuggestions(
           search,
         )
       : await db.getAllAsync<{ name: string; label: string }>(
-          `SELECT p.name, '&' || p.name AS label
+          `SELECT p.name, CASE WHEN trim(p.display_name) = '' THEN '&' || p.name
+                  ELSE '&' || p.name || ' · ' || p.display_name END AS label
            FROM places p
            WHERE lower(p.name) LIKE ? ESCAPE '\\'
            ORDER BY (
@@ -750,11 +765,12 @@ export async function getEntitySuggestions(
   return rows.map(row => ({ token: `${marker}${row.name}`, label: row.label }));
 }
 
-export async function getProfileId(kind: 'person' | 'tag', name: string): Promise<number | null> {
+export async function getProfileId(kind: ProfileKind, name: string): Promise<number | null> {
   const db = await getDatabase();
   const result = await db.getFirstAsync<{ id: number }>(
     kind === 'person'
       ? 'SELECT id FROM people WHERE mention_key = ? COLLATE NOCASE'
+      : kind === 'place' ? 'SELECT id FROM places WHERE name = ? COLLATE NOCASE'
       : 'SELECT id FROM tags WHERE name = ? COLLATE NOCASE',
     name.toLocaleLowerCase(),
   );
@@ -789,16 +805,37 @@ export async function getTagById(id: number): Promise<Tag | null> {
   return db.getFirstAsync<Tag>('SELECT id, name FROM tags WHERE id = ?', id);
 }
 
+export async function getPlaceById(id: number): Promise<Place | null> {
+  const db = await getDatabase();
+  return db.getFirstAsync<Place>(
+    'SELECT id, name, display_name AS displayName, description FROM places WHERE id = ?', id,
+  );
+}
+
+export async function savePlaceDetails(id: number, displayName: string, description: string): Promise<void> {
+  const db = await getDatabase();
+  const result = await db.runAsync(
+    'UPDATE places SET display_name = ?, description = ? WHERE id = ?',
+    displayName.trim(), description.trim(), id,
+  );
+  if (!result.changes) throw new LocalizedError('place.notFound');
+}
+
+const profileRelations = {
+  person: { table: 'memory_people', relationId: 'person_id' },
+  tag: { table: 'memory_tags', relationId: 'tag_id' },
+  place: { table: 'memory_places', relationId: 'place_id' },
+};
+
 export async function getEntityMemoryPage(
-  kind: 'person' | 'tag',
+  kind: ProfileKind,
   entityId: number,
   limit: number,
   offset: number,
   sortOrder: MemorySortOrder = 'newest',
 ): Promise<MemoryPage> {
   const db = await getDatabase();
-  const table = kind === 'person' ? 'memory_people' : 'memory_tags';
-  const relationId = kind === 'person' ? 'person_id' : 'tag_id';
+  const { table, relationId } = profileRelations[kind];
   const sortDirection = sortOrder === 'oldest' ? 'ASC' : 'DESC';
   const [count, rows] = await Promise.all([
     db.getFirstAsync<{ total: number }>(
@@ -828,12 +865,11 @@ export async function getEntityMemoryPage(
 }
 
 export async function getEntityMemoryOverview(
-  kind: 'person' | 'tag',
+  kind: ProfileKind,
   entityId: number,
 ): Promise<EntityMemoryOverview> {
   const db = await getDatabase();
-  const table = kind === 'person' ? 'memory_people' : 'memory_tags';
-  const relationId = kind === 'person' ? 'person_id' : 'tag_id';
+  const { table, relationId } = profileRelations[kind];
   const rows = await db.getAllAsync<{
     id: number;
     type: 'tags' | 'people';
@@ -861,22 +897,13 @@ export async function getEntityMemoryOverview(
       .filter(row => row.type === type)
       .map(row => ({ id: row.id, name: row.name.toLocaleLowerCase(), usageCount: row.usage_count }))
       .sort((a, b) => b.usageCount - a.usageCount || a.name.localeCompare(b.name));
-  const entityName = kind === 'person'
-    ? await db.getFirstAsync<{ name: string }>(
-        'SELECT mention_key AS name FROM people WHERE id = ?',
-        entityId,
-      )
-    : await db.getFirstAsync<{ name: string }>(
-        'SELECT name FROM tags WHERE id = ?',
-        entityId,
-      );
   return {
     total: count?.total ?? 0,
     topTags: toUsages('tags')
-      .filter(item => kind !== 'tag' || item.name !== entityName?.name.toLocaleLowerCase())
+      .filter(item => kind !== 'tag' || item.id !== entityId)
       .slice(0, 10),
     topPeople: toUsages('people')
-      .filter(item => kind !== 'person' || item.name !== entityName?.name.toLocaleLowerCase())
+      .filter(item => kind !== 'person' || item.id !== entityId)
       .slice(0, 10),
   };
 }
@@ -1370,6 +1397,7 @@ export async function restoreBackup(): Promise<boolean> {
     await SQLite.backupDatabaseAsync({ sourceDatabase: liveDb, destDatabase: rollback });
     try {
       await SQLite.backupDatabaseAsync({ sourceDatabase: staged, destDatabase: liveDb });
+      await ensurePlaceDetails(liveDb);
       const columns = new Set((await liveDb.getAllAsync<{ name: string }>('PRAGMA table_info(people)')).map(column => column.name));
       if (!columns.has('avatar_path')) await liveDb.execAsync('ALTER TABLE people ADD COLUMN avatar_path TEXT');
       if (columns.has('avatar_base64')) await liveDb.execAsync('ALTER TABLE people DROP COLUMN avatar_base64');

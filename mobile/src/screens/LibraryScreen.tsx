@@ -2,36 +2,38 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, NativeScrollEvent, NativeSyntheticEvent, PanResponder, Pressable, ScrollViewInstance, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useFocusEffect } from 'expo-router';
-import { getAppSetting, setAppSetting, getAvatarUri, getPeopleListPage, getTagsListPage, LibrarySort, PersonListItem, TagListItem } from '../database';
-import { Person, Tag } from '../domain';
+import { getAppSetting, setAppSetting, getAvatarUri, getPeopleListPage, getLibraryChips, LibrarySort, PersonListItem, LibraryChip } from '../database';
 import { AppText, Page } from '../components/ui';
 import SearchInput from '../components/SearchInput';
 import TabBar from '../components/TabBar';
-import { errorMessage, useLocale } from '../locale';
+import { errorMessage, textDirection, useLocale } from '../locale';
+import type { ProfileKind } from '../profile';
 import { useTheme } from '../theme';
-import { entityColor } from '../entityColors';
+import { entityColor, placeColor } from '../entityColors';
 
 const tabs = ['persons', 'tags', 'places'] as const;
 type Tab = typeof tabs[number];
-type ListTab = Exclude<Tab, 'places'>;
+const sortKeys = { persons: 'library_people_sort', tags: 'library_tags_sort', places: 'library_places_sort' };
+const searchLabels = { persons: 'library.searchPeople', tags: 'library.searchTags', places: 'library.searchPlaces' } as const;
+const countLabels = { persons: 'library.peopleCount', tags: 'library.tagsCount', places: 'library.placesCount' } as const;
+const emptyLabels = { persons: 'library.noPeople', tags: 'library.noTags', places: 'library.noPlaces' } as const;
 const sorts: LibrarySort[] = ['most', 'least', 'az', 'za'];
 const validSort = (value: string | null): LibrarySort => sorts.includes(value as LibrarySort) ? value as LibrarySort : 'most';
 
-export default function LibraryScreen({ onOpenPerson, onOpenTag }: {
-  onOpenPerson: (person: Person | null) => void;
-  onOpenTag: (tag: Tag | null) => void;
+export default function LibraryScreen({ onOpenProfile }: {
+  onOpenProfile: (kind: ProfileKind, id?: number) => void;
 }) {
   const { t, formatNumber, direction } = useLocale();
   const { theme, themeName } = useTheme();
   const [tab, setTab] = useState<Tab>('persons');
-  const [queries, setQueries] = useState({ persons: '', tags: '' });
-  const [order, setOrder] = useState<Record<ListTab, LibrarySort>>({ persons: 'most', tags: 'most' });
+  const [queries, setQueries] = useState({ persons: '', tags: '', places: '' });
+  const [order, setOrder] = useState<Record<Tab, LibrarySort>>({ persons: 'most', tags: 'most', places: 'most' });
   const [ready, setReady] = useState(false);
   const [people, setPeople] = useState<PersonListItem[]>([]);
-  const [tags, setTags] = useState<TagListItem[]>([]);
+  const [chips, setChips] = useState<{ tags: LibraryChip[]; places: LibraryChip[] }>({ tags: [], places: [] });
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [loadedTab, setLoadedTab] = useState<ListTab | null>(null);
+  const [loadedTab, setLoadedTab] = useState<Tab | null>(null);
   const [more, setMore] = useState(false);
   const [failure, setFailure] = useState<Error | null>(null);
   const [menu, setMenu] = useState(false);
@@ -43,17 +45,19 @@ export default function LibraryScreen({ onOpenPerson, onOpenTag }: {
   const pendingScroll = useRef(false);
   useEffect(() => {
     let active = true;
-    Promise.all([getAppSetting('library_people_sort'), getAppSetting('library_tags_sort')])
-      .then(([persons, tags]) => { if (active) setOrder({ persons: validSort(persons), tags: validSort(tags) }); })
+    Promise.all(tabs.map(key => getAppSetting(sortKeys[key])))
+      .then(([persons, tags, places]) => {
+        if (active) setOrder({ persons: validSort(persons), tags: validSort(tags), places: validSort(places) });
+      })
       .catch(() => {})
       .finally(() => { if (active) setReady(true); });
     return () => { active = false; };
   }, []);
   useFocusEffect(useCallback(() => { setRevision(n => n + 1); }, []));
-  const query = tab === 'places' ? '' : queries[tab];
-  const sort = tab === 'places' ? 'most' : order[tab];
+  const query = queries[tab];
+  const sort = order[tab];
   useEffect(() => {
-    if (!ready || tab === 'places') return;
+    if (!ready) return;
     let active = true;
     const requests = generation;
     const token = ++requests.current;
@@ -66,8 +70,10 @@ export default function LibraryScreen({ onOpenPerson, onOpenTag }: {
         ? getPeopleListPage(query, Math.max(40, people.length), 0, sort).then(page => {
             if (active) { setPeople(page.items); setTotal(page.total); }
           })
-        : getTagsListPage(query, Math.max(80, tags.length), 0, sort).then(page => {
-            if (active) { setTags(page.items); setTotal(page.total); }
+        : getLibraryChips(tab, query, Math.max(80, chips[tab].length), 0, sort).then(page => {
+            if (!active) return;
+            setChips(current => ({ ...current, [tab]: page.items }));
+            setTotal(page.total);
           });
       request.catch(error => { if (active) setFailure(error instanceof Error ? error : new Error(String(error))); })
         .finally(() => { if (active) { setLoading(false); setLoadedTab(tab); } });
@@ -97,8 +103,8 @@ export default function LibraryScreen({ onOpenPerson, onOpenTag }: {
   function onScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
     const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
     if (!pendingScroll.current) positions.current[tab] = Math.max(0, contentOffset.y);
-    if (tab === 'places' || loading || lock.current) return;
-    const size = tab === 'persons' ? people.length : tags.length;
+    if (loadedTab !== tab || loading || lock.current) return;
+    const size = tab === 'persons' ? people.length : chips[tab].length;
     if (size >= total || contentOffset.y + layoutMeasurement.height < contentSize.height - 240) return;
     lock.current = true;
     setMore(true);
@@ -107,14 +113,16 @@ export default function LibraryScreen({ onOpenPerson, onOpenTag }: {
       ? getPeopleListPage(query, 40, size, sort).then(page => {
           if (token === generation.current) { setPeople(current => [...current, ...page.items]); setTotal(page.total); }
         })
-      : getTagsListPage(query, 80, size, sort).then(page => {
-          if (token === generation.current) { setTags(current => [...current, ...page.items]); setTotal(page.total); }
+      : getLibraryChips(tab, query, 80, size, sort).then(page => {
+          if (token !== generation.current) return;
+          setChips(current => ({ ...current, [tab]: [...current[tab], ...page.items] }));
+          setTotal(page.total);
         });
     request.catch(error => { if (token === generation.current) setFailure(error); })
       .finally(() => { if (token === generation.current) { lock.current = false; setMore(false); } });
   }
   useEffect(() => {
-    if (!pendingScroll.current || (tab !== 'places' && (loading || loadedTab !== tab))) return;
+    if (!pendingScroll.current || loading || loadedTab !== tab) return;
     const frame = requestAnimationFrame(() => {
       scroll.current?.scrollTo({ y: positions.current[tab], animated: false });
       pendingScroll.current = false;
@@ -123,14 +131,13 @@ export default function LibraryScreen({ onOpenPerson, onOpenTag }: {
   }, [tab, loading, total, loadedTab]);
 
   async function chooseSort(value: LibrarySort) {
-    if (tab === 'places') return;
     const current = tab;
     setMenu(false);
     setOrder(previous => ({ ...previous, [current]: value }));
     positions.current[current] = 0;
     scroll.current?.scrollTo({ y: 0, animated: false });
     try {
-      await setAppSetting(current === 'persons' ? 'library_people_sort' : 'library_tags_sort', value);
+      await setAppSetting(sortKeys[current], value);
     } catch (error) { setFailure(error instanceof Error ? error : new Error(String(error))); }
   }
   const sortLabel = (value: LibrarySort) => {
@@ -140,22 +147,25 @@ export default function LibraryScreen({ onOpenPerson, onOpenTag }: {
     return t(tab === 'persons' ? 'library.sort.leastPeople' : 'library.sort.leastTags');
   };
   const isSearching = Boolean(query.trim());
-  const count = tab === 'persons' ? people.length : tags.length;
+  const add = tab === 'places' ? undefined : () => onOpenProfile(tab === 'persons' ? 'person' : 'tag');
+  const addLabel = t(tab === 'persons' ? 'library.addPerson' : 'library.addTag');
+  const count = tab === 'persons' ? people.length : chips[tab].length;
+  const countLabel = tab === 'places' && total === 1 ? 'library.onePlace' : countLabels[tab];
   return (
     <Page onScroll={onScroll} scrollRef={scroll} scrollEventThrottle={32} stickyHeaderIndices={[1]} keyboardAware>
       <View style={styles.header}>
         <AppText bold style={styles.title}>{t('tabs.library')}</AppText>
-        {tab !== 'places' && <Pressable accessibilityRole="button" onPress={() => tab === 'persons' ? onOpenPerson(null) : onOpenTag(null)}
+        {add && <Pressable accessibilityRole="button" onPress={add}
           style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-          <AppText accent bold>{tab === 'persons' ? t('library.addPerson') : t('library.addTag')}</AppText>
+          <AppText accent bold>{addLabel}</AppText>
         </Pressable>}
       </View>
-      <View style={[styles.controls, tab !== 'places' && styles.withSearch, { backgroundColor: theme.background }]}>
+      <View style={[styles.controls, { backgroundColor: theme.background }]}>
         <TabBar items={tabs} labels={{ persons: t('tabs.people'), tags: t('tabs.tags'), places: t('library.places') }}
           selected={tab} onSelect={selectTab} swipeEnabled segmented animated />
-        {tab !== 'places' && <View style={styles.search}>
+        <View style={styles.search}>
           <SearchInput
-            placeholder={tab === 'persons' ? t('library.searchPeople') : t('library.searchTags')}
+            placeholder={t(searchLabels[tab])}
             value={query}
             onChangeText={value => {
               positions.current[tab] = 0;
@@ -163,60 +173,60 @@ export default function LibraryScreen({ onOpenPerson, onOpenTag }: {
             }}
             onClear={query ? () => setQueries(previous => ({ ...previous, [tab]: '' })) : undefined}
           />
-        </View>}
+        </View>
       </View>
       <View {...pan.panHandlers} style={styles.body}>
-        {tab === 'places' ? <Empty icon="⌖" title={t('library.places')} message={t('library.placesSoon')} /> : <>
-          <View style={styles.summary}>
-            <AppText muted>{t(tab === 'persons' ? 'library.peopleCount' : 'library.tagsCount', { count: formatNumber(total) })}</AppText>
-            <Pressable accessibilityRole="button" accessibilityState={{ expanded: menu }} onPress={() => setMenu(!menu)} style={styles.action}>
-              <AppText accent>{sortLabel(sort)} ↓</AppText>
-            </Pressable>
-          </View>
-          {menu && <Pressable accessibilityLabel={t('common.close')} onPress={() => setMenu(false)} style={styles.backdrop} />}
-          {menu && <View style={[styles.menu, { backgroundColor: theme.surface, borderColor: theme.border }, theme.terminal && styles.square]}>
-            {sorts.map(option => <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: option === sort }}
-              onPress={() => void chooseSort(option)} style={styles.menuItem}>
-              <AppText accent={option === sort}>{option === sort ? '✓ ' : '   '}{sortLabel(option)}</AppText>
-            </Pressable>)}
-          </View>}
-          {failure && <AppText>{errorMessage(failure, t)}</AppText>}
-          {loading && count === 0 ? <AppText muted>{t('common.wait')}</AppText> :
-            count === 0 ? <Empty icon={isSearching ? '⌕' : tab === 'persons' ? '♙' : '#'}
-              title={t(isSearching ? 'library.noResults' : tab === 'persons' ? 'library.noPeople' : 'library.noTags')}
-              message={t(isSearching ? 'library.trySearch' : 'library.emptyHint')}
-              action={!isSearching ? () => tab === 'persons' ? onOpenPerson(null) : onOpenTag(null) : undefined}
-              actionLabel={tab === 'persons' ? t('library.addPerson') : t('library.addTag')} /> :
-            tab === 'persons' ? people.map(({ person, count }) => {
-              const name = person.fullName.trim() || '@' + person.mentionKey;
-              const initials = (person.fullName.trim() || person.mentionKey).split(/\s+/).slice(0, 2).map(s => Array.from(s)[0] ?? '').join('').toLocaleUpperCase();
-              const color = entityColor(themeName, 'person', person.id);
-              return <Pressable key={person.id} accessibilityRole="button" onPress={() => onOpenPerson(person)}
-                style={({ pressed }) => [styles.person, { borderBottomColor: theme.border }, pressed && { backgroundColor: theme.surface }]}>
-                {person.avatarPath ? <Image source={{ uri: getAvatarUri(person.avatarPath) }} style={styles.avatar} /> :
-                  <View style={[styles.avatar, styles.center, { backgroundColor: color + '20' }, theme.terminal && styles.square]}>
-                    <AppText bold style={{ color }}>{initials}</AppText>
-                  </View>}
-                <View style={styles.personInfo}>
-                  <AppText bold numberOfLines={1}>{name}</AppText>
-                  {!!person.fullName.trim() && <AppText muted numberOfLines={1}>@{person.mentionKey}</AppText>}
-                </View>
-                <View style={styles.count}>
-                  <AppText>{formatNumber(count)}</AppText>
-                  <AppText muted style={styles.small}>{t('library.memories')}</AppText>
-                </View>
-              </Pressable>;
-            }) : <View style={styles.chips}>{tags.map(({ tag, count }) => {
-              const color = entityColor(themeName, 'tag', tag.id);
-              return <Pressable key={tag.id} accessibilityRole="button" onPress={() => onOpenTag(tag)}
-                style={({ pressed }) => [styles.chip, { backgroundColor: color + '1A' },
-                  theme.terminal && { borderRadius: 0, borderWidth: 1, borderColor: color }, pressed && styles.pressed]}>
-                <AppText numberOfLines={1} style={{ color, fontSize: 14 }}>{'#' + tag.name}</AppText>
-                <AppText muted style={styles.small}>{formatNumber(count)}</AppText>
-              </Pressable>;
-            })}</View>}
-          {more && <AppText muted>{t('common.loadingMore')}</AppText>}
-        </>}
+        <View style={styles.summary}>
+          <AppText muted>{loadedTab === tab ? t(countLabel, { count: formatNumber(total) }) : ''}</AppText>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: menu }} onPress={() => setMenu(!menu)} style={styles.action}>
+            <AppText accent>{sortLabel(sort)} ↓</AppText>
+          </Pressable>
+        </View>
+        {menu && <Pressable accessibilityLabel={t('common.close')} onPress={() => setMenu(false)} style={styles.backdrop} />}
+        {menu && <View style={[styles.menu, { backgroundColor: theme.surface, borderColor: theme.border }, theme.terminal && styles.square]}>
+          {sorts.map(option => <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: option === sort }}
+            onPress={() => void chooseSort(option)} style={styles.menuItem}>
+            <AppText accent={option === sort}>{option === sort ? '✓ ' : '   '}{sortLabel(option)}</AppText>
+          </Pressable>)}
+        </View>}
+        {failure && <AppText>{errorMessage(failure, t)}</AppText>}
+        {(loading || loadedTab !== tab) && count === 0 ? <AppText muted>{t('common.wait')}</AppText> :
+          count === 0 ? <Empty icon={isSearching ? '⌕' : tab === 'persons' ? '♙' : tab === 'places' ? '⌖' : '#'}
+            title={t(isSearching ? 'library.noResults' : emptyLabels[tab])}
+            message={t(isSearching ? 'library.trySearch' : tab === 'places' ? 'library.placeHint' : 'library.emptyHint')}
+            action={isSearching ? undefined : add} actionLabel={addLabel} /> :
+          tab === 'persons' ? people.map(({ person, count }) => {
+            const name = person.fullName.trim() || '@' + person.mentionKey;
+            const initials = (person.fullName.trim() || person.mentionKey).split(/\s+/).slice(0, 2).map(s => Array.from(s)[0] ?? '').join('').toLocaleUpperCase();
+            const color = entityColor(themeName, 'person', person.id);
+            return <Pressable key={person.id} accessibilityRole="button" onPress={() => onOpenProfile('person', person.id)}
+              style={({ pressed }) => [styles.person, { borderBottomColor: theme.border }, pressed && { backgroundColor: theme.surface }]}>
+              {person.avatarPath ? <Image source={{ uri: getAvatarUri(person.avatarPath) }} style={styles.avatar} /> :
+                <View style={[styles.avatar, styles.center, { backgroundColor: color + '20' }, theme.terminal && styles.square]}>
+                  <AppText bold style={{ color }}>{initials}</AppText>
+                </View>}
+              <View style={styles.personInfo}>
+                <AppText bold numberOfLines={1}>{name}</AppText>
+                {!!person.fullName.trim() && <AppText muted numberOfLines={1}>@{person.mentionKey}</AppText>}
+              </View>
+              <View style={styles.count}>
+                <AppText>{formatNumber(count)}</AppText>
+                <AppText muted style={styles.small}>{t('library.memories')}</AppText>
+              </View>
+            </Pressable>;
+          }) : <View style={styles.chips}>{chips[tab].map(({ id, name, displayName, memory_count }) => {
+            const place = tab === 'places';
+            const color = place ? placeColor(themeName, name) : entityColor(themeName, 'tag', id);
+            const label = place ? displayName || '&' + name : '#' + name;
+            return <Pressable key={id} accessibilityRole="button" onPress={() => onOpenProfile(place ? 'place' : 'tag', id)}
+              style={({ pressed }) => [styles.chip, { backgroundColor: color + '1A' },
+                theme.terminal && { borderRadius: 0, borderWidth: 1, borderColor: color }, pressed && styles.pressed]}>
+              <AppText numberOfLines={1} contentDirection={textDirection(label, direction)}
+                style={{ color, fontSize: 14, flexShrink: 1 }}>{label}</AppText>
+              <AppText muted style={styles.small}>{formatNumber(memory_count)}</AppText>
+            </Pressable>;
+          })}</View>}
+        {more && <AppText muted>{t('common.loadingMore')}</AppText>}
       </View>
     </Page>
   );
@@ -248,8 +258,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 24, lineHeight: 32, letterSpacing: -0.5, flexShrink: 1 },
   action: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
   pressed: { opacity: 0.65 },
-  controls: { paddingVertical: 6, zIndex: 2 },
-  withSearch: { paddingBottom: 2 },
+  controls: { paddingTop: 6, paddingBottom: 2, zIndex: 2 },
   // The sticky header moves the controls' styles to its wrapper, so space the field directly.
   search: { marginTop: 12 },
   body: { gap: 4, paddingBottom: 8 },

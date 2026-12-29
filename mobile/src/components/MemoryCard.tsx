@@ -1,6 +1,7 @@
 import { memo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Entities, Memory } from '../domain';
+import { placeColor } from '../entityColors';
 import { textDirection, useLocale } from '../locale';
 import { animateExpansion } from '../motion';
 import { visibleBadges } from '../profile';
@@ -18,7 +19,7 @@ type Props = {
 
 export default memo(function MemoryCard({ memory, excluded, onEdit, onProfile, reducedMotion }: Props) {
   const { direction, formatDate, formatNumber, t } = useLocale();
-  const { theme, highlightsEnabled } = useTheme();
+  const { theme, themeName, highlightsEnabled } = useTheme();
   const [expanded, setExpanded] = useState(false);
   const [previewHeight, setPreviewHeight] = useState<number>();
   const contentDirection = textDirection(memory.content, direction);
@@ -68,17 +69,15 @@ export default memo(function MemoryCard({ memory, excluded, onEdit, onProfile, r
       {badges.length > 0 && (
         <View style={styles.badges}>
           {badges.map(token => {
-            const style = [styles.badge, { backgroundColor: theme.surfaceRaised }, terminal];
-            const label = (
-              <AppText muted={token.startsWith('&')} contentDirection={textDirection(token, direction)}
-                style={styles.badgeText}>{token}</AppText>
-            );
-            return token.startsWith('&') ? (
-              <View key={token} style={style}>{label}</View>
-            ) : (
+            const color = token.startsWith('&') ? placeColor(themeName, token.slice(1)) : undefined;
+            return (
               <Pressable key={token} accessibilityRole="button" hitSlop={3} onPress={() => onProfile(token)}
-                style={({ pressed }) => [style, pressed && styles.pressed]}>
-                {label}
+                style={({ pressed }) => [styles.badge, terminal, {
+                  backgroundColor: color ? color + '1A' : theme.surfaceRaised,
+                  borderColor: color ?? theme.border,
+                }, pressed && styles.pressed]}>
+                <AppText contentDirection={textDirection(token, direction)}
+                  style={[styles.badgeText, color && { color }]}>{token}</AppText>
               </Pressable>
             );
           })}

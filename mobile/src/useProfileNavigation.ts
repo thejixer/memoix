@@ -3,16 +3,16 @@ import { useCallback, useRef } from 'react';
 import { Alert } from 'react-native';
 import { getProfileId } from './database';
 import { errorMessage, useLocale } from './locale';
-import { profilePath } from './profile';
+import { profileKind, profilePath } from './profile';
 
 export function useProfileNavigation() {
   const router = useRouter();
   const { t } = useLocale();
   const opening = useRef(false);
   return useCallback(async (token: string) => {
-    if (opening.current || !['@', '#'].includes(token[0])) return;
+    const kind = profileKind(token);
+    if (opening.current || !kind) return;
     opening.current = true;
-    const kind = token[0] === '@' ? 'person' : 'tag';
     try {
       const id = await getProfileId(kind, token.slice(1));
       if (id === null) {

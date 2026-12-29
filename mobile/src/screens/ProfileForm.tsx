@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProfileAction, ProfileAvatar, ProfileIcon } from '../components/ProfileControls';
 import { AppText, OptionalDateField, Page } from '../components/ui';
 import {
-  deletePerson, deleteTag, getAvatarUri, getEntityMemoryOverview, getProfileId, savePerson, saveTag,
+  deletePerson, deleteTag, getAvatarUri, getEntityMemoryOverview, getProfileId, savePerson, savePlaceDetails, saveTag,
 } from '../database';
 import { localDateKey } from '../domain';
 import { errorMessage, textDirection, useLocale } from '../locale';
@@ -16,19 +16,20 @@ import { useKeyboardOpen } from '../useKeyboardOpen';
 import { useTheme } from '../theme';
 
 export default function ProfileForm({ kind, profile }: { kind: ProfileKind; profile: Profile | null }) {
-  const { t } = useLocale();
+  const { t, direction } = useLocale();
   const router = useRouter();
   const { theme, themeName, weekStartsOn } = useTheme();
   const saveColor = themeName === 'Pink' ? theme.black : theme.background;
   const keyboardOpen = useKeyboardOpen();
   const { bottom } = useSafeAreaInsets();
   const person = profile && 'mentionKey' in profile ? profile : null;
+  const place = profile && 'displayName' in profile ? profile : null;
   const originalName = profile && 'name' in profile ? profile.name : person?.mentionKey ?? '';
   const [name, setName] = useState(originalName);
-  const [fullName, setFullName] = useState(person?.fullName ?? '');
+  const [fullName, setFullName] = useState(person?.fullName ?? place?.displayName ?? '');
   const [birthdate, setBirthdate] = useState(person?.birthdate ?? '');
   const [phoneNumber, setPhoneNumber] = useState(person?.phoneNumber ?? '');
-  const [description, setDescription] = useState(person?.description ?? '');
+  const [description, setDescription] = useState(person?.description ?? place?.description ?? '');
   const [avatarUri, setAvatarUri] = useState(() => person?.avatarPath ? getAvatarUri(person.avatarPath) : null);
   const [saving, setSaving] = useState(false);
   const [finished, setFinished] = useState(false);
@@ -40,7 +41,7 @@ export default function ProfileForm({ kind, profile }: { kind: ProfileKind; prof
   const id = profile?.id;
 
   useEffect(() => {
-    if (!id) return;
+    if (!id || kind === 'place') return;
     let active = true;
     getEntityMemoryOverview(kind, id).then(overview => {
       if (active) setLinked(overview.total);
@@ -67,7 +68,7 @@ export default function ProfileForm({ kind, profile }: { kind: ProfileKind; prof
   }
 
   async function save() {
-    if (saving || finished) return;
+    if (saving || finished || (kind === 'place' && !place)) return;
     if (isPerson && !name.trim()) {
       Alert.alert(t('person.handleRequired'), t('person.handleHint'));
       return;
@@ -78,7 +79,9 @@ export default function ProfileForm({ kind, profile }: { kind: ProfileKind; prof
     }
     setSaving(true);
     try {
-      if (isPerson) {
+      if (place) {
+        await savePlaceDetails(place.id, fullName, description);
+      } else if (isPerson) {
         await savePerson({
           id, mentionKey: name.trim(), fullName: fullName.trim(), birthdate: birthdate || null,
           phoneNumber: phoneNumber.trim(), description: description.trim(), avatarUri,
@@ -109,7 +112,7 @@ export default function ProfileForm({ kind, profile }: { kind: ProfileKind; prof
   }
 
   function remove() {
-    if (!id || saving || finished) return;
+    if (!id || saving || finished || kind === 'place') return;
     Alert.alert(t(`${kind}.deleteConfirm`), t(`${kind}.deleteExplanation`), [
       { text: t('common.cancel'), style: 'cancel' },
       { text: t('common.delete'), style: 'destructive', onPress: async () => {
@@ -134,8 +137,8 @@ export default function ProfileForm({ kind, profile }: { kind: ProfileKind; prof
   const header = (
     <View style={styles.bar}>
       <ProfileAction name="close" label={t('common.close')} disabled={saving} onPress={() => router.back()} />
-      <AppText bold style={styles.title}>{t(profile ? `${kind}.edit` : `${kind}.new`)}</AppText>
-      {profile ? <ProfileAction name="delete" label={t(`${kind}.delete`)} disabled={saving} onPress={remove} />
+      <AppText bold style={styles.title}>{t(profile || kind === 'place' ? `${kind}.edit` : `${kind}.new`)}</AppText>
+      {profile && kind !== 'place' ? <ProfileAction name="delete" label={t(`${kind}.delete`)} disabled={saving} onPress={remove} />
         : <View style={{ width: 46 }} />}
     </View>
   );
@@ -157,23 +160,30 @@ export default function ProfileForm({ kind, profile }: { kind: ProfileKind; prof
       <View style={styles.content} pointerEvents={saving ? 'none' : 'auto'}>
         {isPerson && <AvatarPicker uri={avatarUri} initial={name} onChange={setAvatarUri} />}
         <View style={panel}>
-          {isPerson && <>
-            <Field label={t('person.fullName')} value={fullName} onChangeText={setFullName}
+          {(isPerson || place) && <>
+            <Field label={t(place ? 'person.displayName' : 'person.fullName')} value={fullName} onChangeText={setFullName}
               placeholder={t('person.optional')} autoCapitalize="words" />
             {divider}
           </>}
-          <Field label={t(isPerson ? 'person.handle' : 'common.name')} value={name}
-            prefix={isPerson ? '@' : '#'} autoFocus={!isPerson}
-            onChangeText={value => setName(value.replace(isPerson ? /^\s*@+/ : /^\s*#+/, ''))}
-            placeholder={t(isPerson ? 'person.handleExample' : 'tag.example')}
-            autoCapitalize="none" autoCorrect={false} />
+          {place ? (
+            <View style={styles.field}>
+              <AppText muted style={styles.label}>{t('place.marker')}</AppText>
+              <AppText accent contentDirection={textDirection('&' + place.name, direction)}>{'&' + place.name}</AppText>
+            </View>
+          ) : (
+            <Field label={t(isPerson ? 'person.handle' : 'common.name')} value={name}
+              prefix={isPerson ? '@' : '#'} autoFocus={!isPerson}
+              onChangeText={value => setName(value.replace(isPerson ? /^\s*@+/ : /^\s*#+/, ''))}
+              placeholder={t(isPerson ? 'person.handleExample' : 'tag.example')}
+              autoCapitalize="none" autoCorrect={false} />
+          )}
           {renamed && linked !== undefined && (
             <AppText accent style={styles.hint}>
               {t(linked === 1 ? 'profile.renameOne' : 'profile.renameMany', { count: linked })}
             </AppText>
           )}
         </View>
-        {isPerson && <>
+        {isPerson && (
           <View style={panel}>
             <OptionalDateField label={t('person.birthdate')} weekStartsOn={weekStartsOn}
               value={birthdate ? new Date(birthdate + 'T12:00:00') : null}
@@ -182,11 +192,13 @@ export default function ProfileForm({ kind, profile }: { kind: ProfileKind; prof
             <Field label={t('person.phone')} value={phoneNumber} onChangeText={setPhoneNumber}
               keyboardType="phone-pad" placeholder={t('person.optional')} />
           </View>
+        )}
+        {(isPerson || place) && (
           <View style={panel}>
             <Field label={t('person.description')} value={description} onChangeText={setDescription}
-              multiline placeholder={t('person.descriptionHint')} />
+              multiline placeholder={t(place ? 'place.descriptionHint' : 'person.descriptionHint')} />
           </View>
-        </>}
+        )}
       </View>
     </Page>
   );

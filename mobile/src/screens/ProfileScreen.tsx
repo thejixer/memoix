@@ -7,12 +7,13 @@ import { ProfileAction, ProfileAvatar, ProfileIcon } from '../components/Profile
 import TopEntities from '../components/TopEntities';
 import { AppText, BackButton, Page } from '../components/ui';
 import {
-  getAvatarUri, getEntityMemoryOverview, getEntityMemoryPage, getPersonById, getTagById,
+  getAvatarUri, getEntityMemoryOverview, getEntityMemoryPage, getPersonById, getPlaceById, getTagById,
 } from '../database';
 import { extractEntities, Memory, Person } from '../domain';
+import { placeColor } from '../entityColors';
 import { errorMessage, textDirection, useLocale } from '../locale';
 import { animateExpansion, useReducedMotion } from '../motion';
-import { Profile, ProfileKind, profilePath } from '../profile';
+import { Profile, profileIdentity, ProfileKind, profilePath } from '../profile';
 import { useTheme } from '../theme';
 import { useMemoryList } from '../useMemoryList';
 import { useProfileNavigation } from '../useProfileNavigation';
@@ -29,7 +30,7 @@ export default function ProfileScreen({ kind }: { kind: ProfileKind }) {
     if (!id) return;
     let active = true;
     setFailure(undefined);
-    const lookup = kind === 'person' ? getPersonById : getTagById;
+    const lookup = { person: getPersonById, tag: getTagById, place: getPlaceById }[kind];
     lookup(Number(id)).then(result => {
       if (!active) return;
       // The same profile may have been deleted farther down a chain of related profiles.
@@ -45,12 +46,12 @@ export default function ProfileScreen({ kind }: { kind: ProfileKind }) {
     return () => { active = false; };
   }, [kind, id, router]));
 
-  if (failure || (id && !profile)) {
+  if (failure || (id && !profile) || (kind === 'place' && !id)) {
     return (
       <Page>
         <BackButton onPress={() => router.back()} />
         <AppText>{failure ? errorMessage(failure, t)
-          : profile === null ? t(`${kind}.notFound`) : t(`${kind}.loading`)}</AppText>
+          : !id || profile === null ? t(`${kind}.notFound`) : t(`${kind}.loading`)}</AppText>
       </Page>
     );
   }
@@ -65,9 +66,12 @@ function ProfileMemories({ kind, profile }: { kind: ProfileKind; profile: Profil
   const openProfile = useProfileNavigation();
   const { id } = profile;
   const person = 'mentionKey' in profile ? profile : null;
-  const marker = 'mentionKey' in profile ? '@' + profile.mentionKey : '#' + profile.name;
-  const title = person?.fullName.trim() || marker;
-  const excluded = useMemo(() => extractEntities(marker), [marker]);
+  const { themeName } = useTheme();
+  const { marker, title, excluded } = useMemo(() => {
+    const identity = profileIdentity(profile);
+    return { ...identity, excluded: extractEntities(identity.marker) };
+  }, [profile]);
+  const pinColor = 'displayName' in profile ? placeColor(themeName, profile.name) : undefined;
   const list = useMemoryList(
     useCallback((limit, offset, order) => getEntityMemoryPage(kind, id, limit, offset, order), [kind, id]),
     useCallback(() => getEntityMemoryOverview(kind, id), [kind, id]),
@@ -107,13 +111,17 @@ function ProfileMemories({ kind, profile }: { kind: ProfileKind; profile: Profil
         identityBottom.current = layout.y + layout.height;
       }}>
         <ProfileAvatar uri={person?.avatarPath ? getAvatarUri(person.avatarPath) : null}
-          initial={person ? person.mentionKey : '#'} size={person ? 66 : 54} />
+          initial={person ? person.mentionKey : '#'} size={person ? 66 : 54} pinColor={pinColor} />
         <View style={styles.names}>
           <AppText bold contentDirection={textDirection(title, direction)} style={styles.title}>{title}</AppText>
           {title !== marker && <AppText accent contentDirection={textDirection(marker, direction)}
             style={styles.handle}>{marker}</AppText>}
         </View>
       </View>
+      {'description' in profile && !!profile.description && (
+        <AppText contentDirection={textDirection(profile.description, direction)}
+          style={styles.description}>{profile.description}</AppText>
+      )}
       {person && <PersonDetails person={person} reducedMotion={reducedMotion} />}
       <TopEntities tags={list.summary?.topTags ?? []} mentions={list.summary?.topPeople ?? []}
         onSelect={openProfile} />
@@ -134,43 +142,36 @@ function ProfileMemories({ kind, profile }: { kind: ProfileKind; profile: Profil
 }
 
 function PersonDetails({ person, reducedMotion }: { person: Person; reducedMotion: boolean }) {
-  const { t, formatDate, direction } = useLocale();
+  const { t, formatDate } = useLocale();
   const { theme } = useTheme();
   const [expanded, setExpanded] = useState(false);
+  if (!person.birthdate && !person.phoneNumber) return null;
   return (
-    <>
-      {person.description ? (
-        <AppText contentDirection={textDirection(person.description, direction)}
-          style={styles.description}>{person.description}</AppText>
-      ) : null}
-      {(person.birthdate || person.phoneNumber) ? (
-        <View style={[styles.details, { backgroundColor: theme.surface },
-          theme.terminal && { borderWidth: 1, borderRadius: 0, borderColor: theme.border }]}>
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
-            onPress={() => {
-              animateExpansion(reducedMotion);
-              setExpanded(value => !value);
-            }}
-            style={({ pressed }) => [styles.detailsRow, pressed && { opacity: 0.6 }]}>
-            <AppText bold>{t('person.details')}</AppText>
-            <ProfileIcon name={expanded ? 'up' : 'down'} color={theme.muted} size={19} />
-          </Pressable>
-          {expanded && (
-            <View style={styles.detailValues}>
-              {person.birthdate ? <View style={styles.value}>
-                <AppText muted>{t('person.birthdate')}</AppText>
-                <AppText>{formatDate(new Date(person.birthdate + 'T12:00:00'),
-                  { day: 'numeric', month: 'long', year: 'numeric' })}</AppText>
-              </View> : null}
-              {person.phoneNumber ? <View style={styles.value}>
-                <AppText muted>{t('person.phone')}</AppText>
-                <AppText contentDirection="ltr">{person.phoneNumber}</AppText>
-              </View> : null}
-            </View>
-          )}
+    <View style={[styles.details, { backgroundColor: theme.surface },
+      theme.terminal && { borderWidth: 1, borderRadius: 0, borderColor: theme.border }]}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
+        onPress={() => {
+          animateExpansion(reducedMotion);
+          setExpanded(value => !value);
+        }}
+        style={({ pressed }) => [styles.detailsRow, pressed && { opacity: 0.6 }]}>
+        <AppText bold>{t('person.details')}</AppText>
+        <ProfileIcon name={expanded ? 'up' : 'down'} color={theme.muted} size={19} />
+      </Pressable>
+      {expanded && (
+        <View style={styles.detailValues}>
+          {person.birthdate ? <View style={styles.value}>
+            <AppText muted>{t('person.birthdate')}</AppText>
+            <AppText>{formatDate(new Date(person.birthdate + 'T12:00:00'),
+              { day: 'numeric', month: 'long', year: 'numeric' })}</AppText>
+          </View> : null}
+          {person.phoneNumber ? <View style={styles.value}>
+            <AppText muted>{t('person.phone')}</AppText>
+            <AppText contentDirection="ltr">{person.phoneNumber}</AppText>
+          </View> : null}
         </View>
-      ) : null}
-    </>
+      )}
+    </View>
   );
 }
 

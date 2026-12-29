@@ -37,6 +37,7 @@ export type UpcomingBirthday = {
 };
 
 export type Tag = { id: number; name: string };
+export type Place = { id: number; name: string; displayName: string; description: string };
 
 export type Entities = {
   tags: string[];

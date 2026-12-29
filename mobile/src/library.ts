@@ -1,7 +1,7 @@
 export type LibrarySort = 'most' | 'least' | 'az' | 'za';
 
 export function normalizeLibrarySearch(query: string): string {
-  return query.trim().replace(/^[@#]/, '').trim();
+  return query.trim().replace(/^[@#&]/, '').trim();
 }
 
 export function libraryOrder(sort: LibrarySort, name: string, id: string): string {

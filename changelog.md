@@ -1,5 +1,22 @@
 # Memoix Changelog
 
+## [1.0.32] - 2026/12/29
+
+### ADD
+
+- Browse places in Library, search by marker or display name, and sort by usage or name. Library remembers the selected order.
+- Open a place from Library or a memory badge to see linked memories, related people and tags. Edit the display name and description without changing the marker or memory text.
+- Show place names in marker suggestions and preserve place details in backups. Upgrade existing databases and older backups with blank place details.
+- Document Places in the README and add English, Persian and German labels.
+
+### REFACTOR
+
+- Share Library chips, profile navigation and linked-memory queries across the supported profiles.
+
+### TEST
+
+- Cover place searches, colors, profile names, badge navigation and hiding the current place on its own profile.
+
 ## [1.0.31] - 2026/12/29
 
 ### FIX

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { extractEntities } from '../src/domain';
-import { markerName, visibleBadges } from '../src/profile';
+import { markerName, profileIdentity, profileKind, profilePath, visibleBadges } from '../src/profile';
 import { createLocale } from '../src/locale';
 
 const linked = {
@@ -16,6 +16,25 @@ test('a profile omits only its own marker, even if a place shares the name', () 
     ['@parwaneh', '@love', '#love', '&coffee']);
   assert.deepEqual(visibleBadges(linked, extractEntities('@parwaneh')),
     ['@love', '#coffee', '#love', '&coffee']);
+  assert.deepEqual(visibleBadges(linked, extractEntities('&coffee')),
+    ['@parwaneh', '@love', '#coffee', '#love']);
+});
+
+test('a place keeps its marker when its optional display name changes', () => {
+  const place = { id: 1, name: 'grandmas_house', displayName: '', description: '' };
+  const marker = '&grandmas_house';
+  assert.deepEqual(profileIdentity(place), { title: marker, marker });
+  assert.deepEqual(profileIdentity({ ...place, displayName: '  خانه مادربزرگ  ' }),
+    { title: 'خانه مادربزرگ', marker });
+  assert.deepEqual(profileIdentity({ id: 1, name: place.name }), { title: '#grandmas_house', marker: '#grandmas_house' });
+});
+
+test('memory badges navigate by marker type', () => {
+  for (const [token, kind] of [['&coffee', 'place'], ['#coffee', 'tag'], ['@coffee', 'person']] as const) {
+    assert.equal(profileKind(token), kind);
+    assert.equal(profilePath(kind), '/' + kind + '-editor');
+  }
+  assert.equal(profileKind('coffee'), undefined);
 });
 
 test('all filters apply to card badges, and clearing restores the original links', () => {
