@@ -35,6 +35,7 @@ export function Page({
   keyboardAware = false,
   scrollEventThrottle = 200,
   scrollRef,
+  stickyHeaderIndices,
 }: {
   children: ReactNode;
   scroll?: boolean;
@@ -45,6 +46,7 @@ export function Page({
   keyboardAware?: boolean;
   scrollEventThrottle?: number;
   scrollRef?: RefObject<ScrollViewInstance | null>;
+  stickyHeaderIndices?: number[];
 }) {
   const { theme } = useTheme();
   const { direction } = useLocale();
@@ -56,6 +58,7 @@ export function Page({
   const content = scroll ? (
     <ScrollView
       ref={scrollRef}
+      stickyHeaderIndices={stickyHeaderIndices}
       style={styles.fill}
       keyboardShouldPersistTaps="handled"
       onScroll={onScroll}

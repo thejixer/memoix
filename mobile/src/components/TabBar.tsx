@@ -1,5 +1,6 @@
-import { PanResponder, Pressable, StyleSheet, View } from 'react-native';
-import { useMemo } from 'react';
+import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { useReducedMotion } from '../motion';
 import { AppText } from './ui';
 import { useLocale } from '../locale';
 import { useTheme } from '../theme';
@@ -11,6 +12,7 @@ export default function TabBar<T extends string>({
   onSelect,
   swipeEnabled = false,
   segmented = false,
+  animated = false,
 }: {
   items: readonly T[];
   labels: Record<T, string>;
@@ -18,10 +20,24 @@ export default function TabBar<T extends string>({
   onSelect: (item: T) => void;
   swipeEnabled?: boolean;
   segmented?: boolean;
+  animated?: boolean;
 }) {
   const { theme } = useTheme();
   const { direction } = useLocale();
   const selectedIndex = items.indexOf(selected);
+  const reducedMotion = useReducedMotion();
+  const [indicator] = useState(() => new Animated.Value(selectedIndex));
+  useEffect(() => {
+    if (!animated || reducedMotion) {
+      indicator.setValue(selectedIndex);
+      return;
+    }
+    const animation = Animated.timing(indicator, {
+      toValue: selectedIndex, duration: 180, useNativeDriver: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [animated, indicator, reducedMotion, selectedIndex]);
   const panResponder = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_event, gesture) =>
       swipeEnabled && Math.abs(gesture.dx) > 12 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.3,
@@ -41,8 +57,12 @@ export default function TabBar<T extends string>({
     >
       {segmented && (
         <View pointerEvents="none" style={styles.track}>
-          <View style={{ height: '100%', width: `${100 / items.length}%`, start: `${selectedIndex * 100 / items.length}%`,
-            backgroundColor: theme.green + '20', borderRadius: theme.terminal ? 0 : 11 }} />
+          {animated ? <Animated.View style={{
+            height: '100%', width: `${100 / items.length}%`,
+            start: indicator.interpolate({ inputRange: [0, items.length - 1], outputRange: ['0%', `${100 * (items.length - 1) / items.length}%`] }),
+            position: 'absolute', backgroundColor: theme.green + '20', borderRadius: theme.terminal ? 0 : 11,
+          }} /> : <View style={{ height: '100%', width: `${100 / items.length}%`, start: `${selectedIndex * 100 / items.length}%`,
+            backgroundColor: theme.green + '20', borderRadius: theme.terminal ? 0 : 11 }} />}
         </View>
       )}
       {items.map(item => (

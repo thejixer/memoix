@@ -70,12 +70,12 @@ export default function TabLayout() {
       <Tabs.Screen
         name="people"
         options={{
-          title: t('tabs.people'),
-          tabBarAccessibilityLabel: t('tabs.people'),
+          title: t('tabs.library'),
+          tabBarAccessibilityLabel: t('tabs.library'),
           tabBarIcon: ({ color, focused }) => (
             <View style={[styles.tabIconWrapper, focused && { backgroundColor: `${theme.green}18` }]}>
               <Svg width={20} height={20} viewBox="0 0 24 24" fill={color}>
-                <Path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z" />
+                <Path d="M3 4h4v14H3V4zm6 0h4v14H9V4zm6.2 1.1 3.7-.8 3.1 13.1-3.8.9-3-13.2zM2 20h20v2H2zM4 7v2h2V7H4zm6 0v2h2V7h-2z" />
               </Svg>
             </View>
           ),

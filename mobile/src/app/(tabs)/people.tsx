@@ -1,10 +1,10 @@
 import { useRouter } from 'expo-router';
-import PeopleScreen from '../../screens/PeopleScreen';
+import LibraryScreen from '../../screens/LibraryScreen';
 
 export default function PeopleRoute() {
   const router = useRouter();
   return (
-    <PeopleScreen
+    <LibraryScreen
       onOpenPerson={person =>
         router.push({
           pathname: '/person-editor',

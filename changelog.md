@@ -1,5 +1,16 @@
 # Memoix Changelog
 
+## [1.0.28] - 2026/12/29
+
+### ADD
+
+- Redesign Library with People, Tags and a Places placeholder, searchable lists, and independently saved sorting preferences.
+- Add a bookshelf navigation icon, personalized avatars, and consistent entity colors across Library, Memories and profiles.
+
+### TEST
+
+- Cover Library search normalization, sorting and theme colors.
+
 ## [1.0.27] - 2026/12/29
 
 ### ADD

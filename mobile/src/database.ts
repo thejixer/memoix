@@ -21,7 +21,10 @@ import {
   localDateKey,
 } from './domain';
 import { LocalizedError, Translate } from './locale';
+import { LibrarySort, libraryOrder, normalizeLibrarySearch } from './library';
 import { DEFAULT_HIGHLIGHT_COLORS, normalizeHighlights } from './textHighlights';
+
+export type { LibrarySort } from './library';
 
 const DATABASE_NAME = 'memoix.db';
 const DATABASE_VERSION = 4;
@@ -325,9 +328,10 @@ export async function getPeopleListPage(
   query: string,
   limit: number,
   offset: number,
+  sort: LibrarySort = 'most',
 ): Promise<PageResult<PersonListItem>> {
   const db = await getDatabase();
-  const search = containsPattern(query);
+  const search = containsPattern(normalizeLibrarySearch(query));
   const predicate = `lower(p.full_name || ' ' || p.mention_key) LIKE ? ESCAPE '\\'`;
   const [count, rows] = await Promise.all([
     db.getFirstAsync<{ total: number }>(
@@ -350,7 +354,7 @@ export async function getPeopleListPage(
        FROM people p LEFT JOIN memory_people mp ON mp.person_id = p.id
        WHERE ${predicate}
        GROUP BY p.id
-       ORDER BY memory_count DESC, p.full_name COLLATE NOCASE ASC
+       ORDER BY ${libraryOrder(sort, "COALESCE(NULLIF(trim(p.full_name), ''), p.mention_key)", 'p.id')}
        LIMIT ? OFFSET ?`,
       search,
       Math.max(1, Math.floor(limit)),
@@ -378,9 +382,10 @@ export async function getTagsListPage(
   query: string,
   limit: number,
   offset: number,
+  sort: LibrarySort = 'most',
 ): Promise<PageResult<TagListItem>> {
   const db = await getDatabase();
-  const search = containsPattern(query);
+  const search = containsPattern(normalizeLibrarySearch(query));
   const predicate = `lower(t.name) LIKE ? ESCAPE '\\'`;
   const [count, rows] = await Promise.all([
     db.getFirstAsync<{ total: number }>(
@@ -392,7 +397,7 @@ export async function getTagsListPage(
        FROM tags t LEFT JOIN memory_tags mt ON mt.tag_id = t.id
        WHERE ${predicate}
        GROUP BY t.id
-       ORDER BY memory_count DESC, t.name COLLATE NOCASE ASC
+       ORDER BY ${libraryOrder(sort, 't.name', 't.id')}
        LIMIT ? OFFSET ?`,
       search,
       Math.max(1, Math.floor(limit)),
@@ -675,9 +680,9 @@ export async function getMemoryTopEntities(
     const exclusions = excluded.length
       ? `AND lower(entity.${nameColumn}) NOT IN (${excluded.map(() => '?').join(', ')})`
       : '';
-    return db.getAllAsync<{ name: string; usage_count: number }>(
+    return db.getAllAsync<{ id: number; name: string; usage_count: number }>(
       `${filteredCte}
-       SELECT entity.${nameColumn} AS name,
+       SELECT entity.id, entity.${nameColumn} AS name,
          COUNT(DISTINCT relation.memory_id) AS usage_count
        FROM filtered
        JOIN ${table} relation ON relation.memory_id = filtered.id
@@ -688,7 +693,7 @@ export async function getMemoryTopEntities(
       ...filter.parameters,
       ...excluded.map(value => value.toLocaleLowerCase()),
     ).then(rows =>
-      rows.map(row => ({ name: row.name.toLocaleLowerCase(), usageCount: row.usage_count })),
+      rows.map(row => ({ id: row.id, name: row.name.toLocaleLowerCase(), usageCount: row.usage_count })),
     );
   };
   const [tags, mentions] = await Promise.all([
@@ -830,6 +835,7 @@ export async function getEntityMemoryOverview(
   const table = kind === 'person' ? 'memory_people' : 'memory_tags';
   const relationId = kind === 'person' ? 'person_id' : 'tag_id';
   const rows = await db.getAllAsync<{
+    id: number;
     type: 'tags' | 'people';
     name: string;
     usage_count: number;
@@ -837,11 +843,11 @@ export async function getEntityMemoryOverview(
     `WITH linked AS (
        SELECT memory_id FROM ${table} WHERE ${relationId} = ?
      )
-     SELECT 'tags' AS type, t.name AS name, COUNT(DISTINCT mt.memory_id) AS usage_count
+     SELECT t.id AS id, 'tags' AS type, t.name AS name, COUNT(DISTINCT mt.memory_id) AS usage_count
        FROM linked l JOIN memory_tags mt ON mt.memory_id = l.memory_id
        JOIN tags t ON t.id = mt.tag_id GROUP BY t.id
      UNION ALL
-     SELECT 'people' AS type, p.mention_key AS name, COUNT(DISTINCT mp.memory_id) AS usage_count
+     SELECT p.id AS id, 'people' AS type, p.mention_key AS name, COUNT(DISTINCT mp.memory_id) AS usage_count
        FROM linked l JOIN memory_people mp ON mp.memory_id = l.memory_id
        JOIN people p ON p.id = mp.person_id GROUP BY p.id`,
     entityId,
@@ -853,7 +859,7 @@ export async function getEntityMemoryOverview(
   const toUsages = (type: 'tags' | 'people') =>
     rows
       .filter(row => row.type === type)
-      .map(row => ({ name: row.name.toLocaleLowerCase(), usageCount: row.usage_count }))
+      .map(row => ({ id: row.id, name: row.name.toLocaleLowerCase(), usageCount: row.usage_count }))
       .sort((a, b) => b.usageCount - a.usageCount || a.name.localeCompare(b.name));
   const entityName = kind === 'person'
     ? await db.getFirstAsync<{ name: string }>(

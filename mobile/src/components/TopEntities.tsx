@@ -1,7 +1,8 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { EntityUsage } from '../domain';
 import { textDirection, useLocale } from '../locale';
-import { entityColorsByTheme, useTheme } from '../theme';
+import { useTheme } from '../theme';
+import { entityColor } from '../entityColors';
 import { AppText } from './ui';
 
 type Props = {
@@ -13,7 +14,7 @@ type Props = {
 export default function TopEntities({ tags, mentions, onSelect }: Props) {
   const { formatNumber, direction } = useLocale();
   const { theme, themeName } = useTheme();
-  const colors = entityColorsByTheme[themeName];
+
   if (!tags.length && !mentions.length) return null;
 
   function row(entities: EntityUsage[], prefix: '#' | '@') {
@@ -22,7 +23,7 @@ export default function TopEntities({ tags, mentions, onSelect }: Props) {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}
         keyboardShouldPersistTaps="handled">
         {entities.map((entity, index) => {
-          const color = colors[index + (prefix === '#' ? 0 : 10)];
+          const color = entityColor(themeName, prefix === '#' ? 'tag' : 'person', entity.id ?? index + 1);
           const token = prefix + entity.name;
           return (
             <Pressable key={token} accessibilityRole="button" hitSlop={3} onPress={() => onSelect(token)}

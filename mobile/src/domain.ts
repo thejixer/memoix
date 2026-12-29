@@ -171,7 +171,7 @@ export function filterMemories(
   });
 }
 
-export type EntityUsage = { name: string; usageCount: number };
+export type EntityUsage = { id?: number; name: string; usageCount: number };
 
 export function getTopEntities(
   memories: Memory[],
