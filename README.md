@@ -2,6 +2,8 @@
 
 Memoix is an offline-first journal for notes and expenses. Write entries in a shared timeline, then use `#tags`, `@people`, and `&places` in the text to link related entries.
 
+Read [What Memoix does](./docs/project-overview.md) for a short example of how the journal works, what the numbers mean, and how to keep your data.
+
 The documented product in this repository is an Expo mobile app in [`mobile/`](./mobile/). It stores its data on the device in SQLite and does not require an account or network connection. There is no backend, device-to-device sync, or automatic cloud backup.
 
 ## What the app does
