@@ -1,5 +1,17 @@
 # Memoix Changelog
 
+## [1.0.35] - 2026/12/30
+
+### ADD
+
+- Link the README to a project overview covering journal entries, spending analytics, search limits and backups.
+
+### FIX
+
+- Apply theme changes immediately in Memoix and wait until the app is offscreen to switch the Android launcher icon. Only the last selection takes effect.
+- Keep the selected day and today's outline circular in every theme, including Legacy. Use contrasting numbers and preserve their color during taps.
+- Update the README with the new icon timing and date picker appearance.
+
 ## [1.0.34] - 2026/12/30
 
 ### ADD

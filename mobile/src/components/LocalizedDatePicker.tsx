@@ -4,7 +4,7 @@ import {
   Text, TextInput, useWindowDimensions, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { calendarDate, calendarParts, lastYear } from '../calendar';
 import { adjacentMonth, PickerMonth, pickerWeeks, todayWithTime } from '../datePicker';
 import { normalizeDigits, useLocale, weekdayDate } from '../locale';
@@ -141,8 +141,8 @@ function DayPicker({ view, onBrowse, onJump, weekStartsOn, rowHeight, value, sel
               return (
                 <Pressable key={column} accessibilityRole="button" accessibilityState={{ selected: cell.selected }}
                   accessibilityLabel={cell.today ? t('common.labelValue', { label: t('timeline.today'), value: label }) : label}
-                  onPress={() => onPick(date)} style={({ pressed }) => [styles.cell, pressed && styles.pressed]}>
-                  <Choice selected={cell.selected} current={cell.today} title={formatNumber(cell.day)} />
+                  onPress={() => onPick(date)} style={({ pressed }) => [styles.cell, pressed && styles.dayPressed]}>
+                  <DayNumber selected={cell.selected} current={cell.today} title={formatNumber(cell.day)} />
                 </Pressable>
               );
             })}
@@ -203,7 +203,7 @@ function MonthPicker({ view, onDone }: { view: PickerMonth; onDone: (next: Picke
               <Pressable key={number} accessibilityRole="button" accessibilityState={{ selected: number === month }}
                 accessibilityLabel={current ? t('common.labelValue', { label: t('picker.currentMonth'), value: name }) : name}
                 onPress={() => setMonth(number)} style={({ pressed }) => [styles.monthCell, pressed && styles.pressed]}>
-                <Choice month selected={number === month} current={current}
+                <MonthChoice selected={number === month} current={current}
                   title={calendar === 'shamsi' ? name : formatDate(date, { month: 'short' })} />
               </Pressable>
             );
@@ -226,18 +226,38 @@ function useToday() {
   return today;
 }
 
-function Choice({ title, selected, current, month = false }: {
-  title: string; selected: boolean; current: boolean; month?: boolean;
-}) {
+type ChoiceProps = { title: string; selected: boolean; current: boolean };
+
+function DayNumber({ title, selected, current }: ChoiceProps) {
+  const { theme, themeName } = useTheme();
+  const contrast = themeName === 'Light' || themeName === 'Pink' ? '#FFFFFF' : theme.black;
+  const color = selected ? contrast : current ? theme.green : theme.white;
+  return (
+    <View pointerEvents="none" style={styles.dayNumber}>
+      {(selected || current) && (
+        <Svg width="100%" height="100%" viewBox="0 0 42 42" preserveAspectRatio="xMidYMid meet"
+          style={StyleSheet.absoluteFill} accessible={false}>
+          {current && <Circle cx={21} cy={21} r={20} fill="none" stroke={theme.green} strokeWidth={1.5} />}
+          {selected && <Circle cx={21} cy={21} r={17} fill={theme.green} />}
+        </Svg>
+      )}
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.number, {
+        color, fontFamily: selected || current ? theme.fontBold : theme.font,
+        fontWeight: selected || current ? '700' : '500',
+      }]}>{title}</Text>
+    </View>
+  );
+}
+
+function MonthChoice({ title, selected, current }: ChoiceProps) {
   const { theme, themeName } = useTheme();
   const square = theme.terminal && styles.square;
   const contrast = themeName === 'Pink' ? theme.black : theme.background;
   return (
-    <View pointerEvents="none" style={[styles.ring, month ? styles.monthRing : styles.dayRing, square,
+    <View pointerEvents="none" style={[styles.monthRing, square,
       { borderColor: current ? theme.green : 'transparent' }]}>
-      <View style={[styles.fill, month && styles.monthFill, square,
-        { backgroundColor: selected ? theme.green : month ? theme.surfaceRaised : 'transparent' }]}>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.number, month && styles.monthText, {
+      <View style={[styles.monthFill, square, { backgroundColor: selected ? theme.green : theme.surfaceRaised }]}>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.monthText, {
           color: selected ? contrast : current ? theme.green : theme.white,
           fontFamily: selected || current ? theme.fontBold : theme.font,
           fontWeight: selected || current ? '700' : '500',
@@ -308,13 +328,12 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   row: { flexDirection: 'row' },
   cell: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  ring: { borderWidth: 1.5, padding: 2 },
-  dayRing: { width: 42, height: 42, maxWidth: '100%', borderRadius: 24 },
-  monthRing: { width: '100%', borderRadius: 15 },
-  fill: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
-  monthFill: { flex: 0, borderRadius: 12, minHeight: 48, paddingHorizontal: 3 },
-  number: { fontSize: 16, textAlign: 'center', fontVariant: ['tabular-nums'] },
-  monthText: { fontSize: 14 },
+  dayNumber: { width: 42, height: 42, maxWidth: '100%', alignItems: 'center', justifyContent: 'center' },
+  dayPressed: { transform: [{ scale: 0.92 }] },
+  number: { maxWidth: '76%', maxHeight: '76%', fontSize: 16, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  monthRing: { width: '100%', borderRadius: 15, borderWidth: 1.5, padding: 2 },
+  monthFill: { alignItems: 'center', justifyContent: 'center', borderRadius: 12, minHeight: 48, paddingHorizontal: 3 },
+  monthText: { fontSize: 14, textAlign: 'center' },
   today: { minHeight: 46, justifyContent: 'center', alignItems: 'center', alignSelf: 'center', paddingHorizontal: 22 },
   primary: { marginHorizontal: 4, marginTop: 6, minHeight: 48, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   bold: { fontSize: 16, fontWeight: '700' },
