@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { calendarDate, calendarParts, daysInMonth, lastYear, yearRange } from '../src/calendar';
+import { adjacentMonth, pickerWeeks, todayWithTime } from '../src/datePicker';
 import { getUpcomingBirthdays, localDateKey } from '../src/domain';
 import { chartDayIndex, dailyStatistics, expenseRange, initialExpenseDay } from '../src/expenseAnalytics';
 import { createLocale, readLocalePreferences, timestampOptions } from '../src/locale';
@@ -111,4 +112,56 @@ test('chart scrubbing rounds to the nearest day and clamps either edge', () => {
   assert.equal(chartDayIndex(99, 200, 7), 3);
   assert.equal(chartDayIndex(212, 200, 7), 6);
   assert.equal(chartDayIndex(191, 200, 1), 0);
+});
+
+test('the picker reserves six full rows for every month and week start in both calendars', () => {
+  const date = new Date(2026, 1, 1);
+  for (const [calendar, year] of [['gregorian', 2026], ['shamsi', 1403]] as const) {
+    for (let month = 1; month <= 12; month++) {
+      for (let start = 0; start < 7; start++) {
+        const weeks = pickerWeeks({ calendar, year, month }, start, date, date);
+        assert.equal(weeks.length, 6);
+        assert.ok(weeks.every(week => week.length === 7));
+        const cells = weeks.flat();
+        assert.equal(cells.findIndex(Boolean), (calendarDate(calendar, year, month, 1).getDay() - start + 7) % 7);
+        assert.deepEqual(cells.flatMap(cell => cell ? [cell.day] : []),
+          Array.from({ length: daysInMonth(calendar, year, month) }, (_, index) => index + 1));
+      }
+    }
+  }
+  const february = pickerWeeks(calendarParts('gregorian', date), 0, date, date);
+  assert.ok(february.slice(4).flat().every(cell => cell === null));
+});
+
+test('today and the selection are independent, including when both mark the same local day', () => {
+  const now = new Date(2026, 2, 21, 0, 5);
+  const original = new Date(2026, 2, 25, 21, 37, 45, 50);
+  const today = todayWithTime(original, now);
+  assert.deepEqual(today, new Date(2026, 2, 21, 21, 37, 45, 50));
+  assert.equal(original.getDate(), 25);
+  for (const calendar of ['shamsi', 'gregorian'] as const) {
+    const view = calendarParts(calendar, now);
+    const cells = pickerWeeks(view, 6, original, now).flat();
+    assert.deepEqual(cells.find(day => day?.today), { day: view.day, today: true, selected: false });
+    assert.deepEqual(cells.find(day => day?.selected),
+      { day: calendarParts(calendar, original).day, today: false, selected: true });
+    const combined = pickerWeeks(view, 6, today, now).flat();
+    assert.deepEqual(combined.find(day => day?.today), { day: view.day, today: true, selected: true });
+    const previous = adjacentMonth(view, -1);
+    assert.ok(previous);
+    assert.ok(pickerWeeks(previous, 6, original, now).flat().every(cell => !cell?.today && !cell?.selected));
+  }
+});
+
+test('month navigation crosses new year and stops at both calendar boundaries', () => {
+  for (const calendar of ['shamsi', 'gregorian'] as const) {
+    const first = { calendar, year: 1, month: 1 };
+    const last = { calendar, year: lastYear[calendar], month: 12 };
+    assert.equal(adjacentMonth(first, -1), null);
+    assert.equal(adjacentMonth(last, 1), null);
+    const end = { calendar, year: 1404, month: 12 };
+    const start = { calendar, year: 1405, month: 1 };
+    assert.deepEqual(adjacentMonth(end, 1), start);
+    assert.deepEqual(adjacentMonth(start, -1), end);
+  }
 });

@@ -1,5 +1,20 @@
 # Memoix Changelog
 
+## [1.0.34] - 2026/12/30
+
+### ADD
+
+- Redesign the shared date picker and month/year controls across all four themes. Outline today, fill the selected date and show both indicators when they coincide.
+- Add a Today shortcut that preserves the entry time and waits for Save. Update the English, Persian and German labels and document the picker in the README.
+
+### FIX
+
+- Keep the arrows and Save button stationary while browsing months by reserving six calendar rows. Let the grid scroll on small screens.
+
+### TEST
+
+- Cover both calendars, every week start, year boundaries, today and selection indicators, and time preservation.
+
 ## [1.0.33] - 2026/12/30
 
 ### ADD

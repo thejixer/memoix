@@ -228,7 +228,7 @@ export default function MemoryEditor({
       <View style={[styles.sheet, { backgroundColor: theme.surface, borderColor: theme.border },
         theme.terminal && styles.terminalSheet]}>
         <View style={[styles.when, { borderBottomColor: theme.border }]}>
-          <DateField label={t('common.date')} value={occurredAt} mode="date" weekStartsOn={weekStartsOn}
+          <DateField label={t('picker.title')} value={occurredAt} mode="date" weekStartsOn={weekStartsOn}
             onOpen={Keyboard.dismiss} onChange={setOccurredAt} />
           <DateField label={t('common.time')} value={occurredAt} mode="time" onOpen={Keyboard.dismiss}
             onChange={date => {
