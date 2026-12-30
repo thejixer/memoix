@@ -2,14 +2,14 @@
   "expo": {
     "name": "Memoix",
     "slug": "memoix-mobile",
-    "version": "1.0.32",
+    "version": "1.0.33",
     "scheme": "memoix",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#070b08"
+      "backgroundColor": "#0B0D12"
     },
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -31,7 +31,7 @@
     "android": {
       "package": "com.memoix.mobile",
       "adaptiveIcon": {
-        "backgroundColor": "#070b08",
+        "backgroundColor": "#0B0D12",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },

@@ -1,6 +1,7 @@
 import { useLocale } from '../locale';
-import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { AppText } from './ui';
+import JournalMark from './JournalMark';
 import { useTheme } from '../theme';
 
 export default function StartupSplash({ showCopy }: { showCopy: boolean }) {
@@ -11,11 +12,7 @@ export default function StartupSplash({ showCopy }: { showCopy: boolean }) {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={styles.brand}>
         <View style={[styles.markFrame, theme.terminal && styles.terminalSquare, { borderColor: theme.border, backgroundColor: theme.surface }]}>
-          <Image
-            source={require('../../assets/splash-icon.png')}
-            resizeMode="contain"
-            style={styles.mark}
-          />
+          <JournalMark />
         </View>
         <Text style={[styles.wordmark, { color: theme.white, direction: 'ltr', writingDirection: 'ltr' }]}>
           memo<Text style={{ color: theme.green }}>ix</Text>
@@ -51,7 +48,6 @@ const styles = StyleSheet.create({
     borderRadius: 64,
     borderWidth: 1,
   },
-  mark: { width: '100%', height: '100%' },
   wordmark: {
     marginTop: 28,
     fontSize: 50,

@@ -1,6 +1,7 @@
 import { useLocale } from '../locale';
-import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { AppText, Button } from './ui';
+import JournalMark from './JournalMark';
 import { useTheme } from '../theme';
 
 export default function AppLockGate({
@@ -22,11 +23,7 @@ export default function AppLockGate({
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={styles.brand}>
         <View style={[styles.markFrame, theme.terminal && styles.terminalSquare, { borderColor: theme.border, backgroundColor: theme.surface }]}>
-          <Image
-            source={require('../../assets/splash-icon.png')}
-            resizeMode="contain"
-            style={styles.mark}
-          />
+          <JournalMark />
         </View>
         <Text style={[styles.wordmark, { color: theme.white, direction: 'ltr', writingDirection: 'ltr' }]}>
           memo<Text style={{ color: theme.green }}>ix</Text>
@@ -78,7 +75,6 @@ const styles = StyleSheet.create({
     borderRadius: 48,
     borderWidth: 1,
   },
-  mark: { width: '100%', height: '100%' },
   wordmark: { marginTop: 22, fontSize: 44, fontWeight: '700', letterSpacing: -3, lineHeight: 52 },
   tagline: { marginTop: 10, fontSize: 9, fontWeight: '600', letterSpacing: 2 },
   content: { width: '100%', maxWidth: 340, alignItems: 'center', gap: 14, marginTop: 36 },

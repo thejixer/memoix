@@ -1,0 +1,49 @@
+{
+  "palettes": {
+    "Dark": {
+      "background": "#0B0D12",
+      "edge": "#269A96",
+      "cover": "#6DE6D2",
+      "spine": "#42C6B9",
+      "paper": "#EDFFFB",
+      "ribbon": "#102539",
+      "tip": "#FFBC6C"
+    },
+    "Light": {
+      "background": "#F7F9F5",
+      "edge": "#173F2D",
+      "cover": "#36734E",
+      "spine": "#265B3C",
+      "paper": "#CADED0",
+      "ribbon": "#FBFFF3",
+      "tip": "#F68A3B"
+    },
+    "Legacy": {
+      "background": "#000000",
+      "edge": "#169E25",
+      "cover": "#33FF33",
+      "spine": "#1CCD30",
+      "paper": "#D2FFCC",
+      "ribbon": "#001603",
+      "tip": "#33FF33"
+    },
+    "Pink": {
+      "background": "#FFF1F6",
+      "edge": "#91235A",
+      "cover": "#D92F7B",
+      "spine": "#B61A5C",
+      "paper": "#FFBBD8",
+      "ribbon": "#FFF5FA",
+      "tip": "#791448"
+    }
+  },
+  "paths": {
+    "edge": "M33 36 Q33 27 42 27 H70 Q75 27 75 32 V75 Q75 79 71 79 H41 Q33 79 33 71 Z",
+    "paper": "M41 69 H72 Q70.5 72 72 76 H41 C36 76 36 69 41 69 Z",
+    "cover": "M33 36 Q33 27 42 27 H70 Q75 27 75 32 V63 Q75 68 70 68 H41 Q35 68 33 73 Z",
+    "spine": "M33 36 Q33 28 40 27.2 V68 Q35 68 33 73 Z",
+    "ribbon": "M44 58 V38.5 C44 35.2 47.8 34 50 36.3 L56.5 44.2 L63 36.3 C65.2 34 69 35.2 69 38.5 V65 Q69 71 63 71 H59 L62 68 V48 L59 51.6 Q56.5 54.5 54 51.6 L51 48 V58 C51 62.5 44 62.5 44 58 Z",
+    "tip": "M57 72 Q57 68 61 68 H68 Q64 68 64 72 V83 L60.5 79.5 L57 83 Z"
+  },
+  "rotation": -9
+}

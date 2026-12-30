@@ -1,5 +1,16 @@
 # Memoix Changelog
 
+## [1.0.33] - 2026/12/30
+
+### ADD
+
+- Replace the MX logo with a journal and an M-shaped bookmark. Match the Android launcher, in-app splash and app lock artwork to Dark, Light, Legacy and Pink.
+- Include a monochrome Android icon, update the default app icon and favicon, and document the launcher behavior with a visual preview.
+
+### FIX
+
+- Include the icon switcher in Android builds and keep a launcher entry enabled while changing themes. Supply fallback icons for Android 7.
+
 ## [1.0.32] - 2026/12/29
 
 ### ADD
