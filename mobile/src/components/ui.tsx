@@ -1,4 +1,5 @@
-import DateTimePicker from '@react-native-community/datetimepicker';
+import { useCalendars } from 'expo-localization';
+import LocalizedTimePicker from './LocalizedTimePicker';
 import { useLocale } from '../locale';
 import { ReactNode, RefObject, useState } from 'react';
 import {
@@ -265,8 +266,10 @@ export function DateField({
   const { formatDate, t } = useLocale();
   const { theme } = useTheme();
   const [open, setOpen] = useState(false);
+  const use24 = useCalendars()[0].uses24hourClock
+    ?? !new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12;
   const display = mode === 'time'
-    ? formatDate(value, { hour: '2-digit', minute: '2-digit' })
+    ? formatDate(value, { hour: use24 ? '2-digit' : 'numeric', minute: '2-digit', hourCycle: use24 ? 'h23' : 'h12' })
     : formatDate(value, { year: 'numeric', month: 'short', day: 'numeric' });
   const selectValue = (date: Date) => {
     setOpen(false);
@@ -294,12 +297,12 @@ export function DateField({
         <AppText muted={!open} accent={open} style={styles.entryDateText}>{display}</AppText>
       </Pressable>
       {open && (mode === 'time' ? (
-        <DateTimePicker
+        <LocalizedTimePicker
+          label={label}
           value={value}
-          mode="time"
-          display="default"
-          onDismiss={() => setOpen(false)}
-          onValueChange={(_event, date) => selectValue(date)}
+          use24={use24}
+          onCancel={() => setOpen(false)}
+          onSelect={selectValue}
         />
       ) : (
         <LocalizedDatePicker

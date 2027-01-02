@@ -1,9 +1,8 @@
 {
   "name": "mobile",
-  "version": "1.0.37",
+  "version": "1.0.38",
   "main": "expo-router/entry",
   "dependencies": {
-    "@react-native-community/datetimepicker": "9.2.1",
     "expo": "~58.0.22",
     "expo-background-task": "~58.0.16",
     "expo-clipboard": "~58.0.4",
@@ -11,10 +10,12 @@
     "expo-document-picker": "~58.0.4",
     "expo-file-system": "~58.0.13",
     "expo-font": "~58.0.11",
+    "expo-haptics": "~58.0.7",
     "expo-image-manipulator": "~58.0.16",
     "expo-image-picker": "~58.0.10",
     "expo-linking": "~58.0.15",
     "expo-local-authentication": "~58.0.3",
+    "expo-localization": "~58.0.5",
     "expo-router": "~58.0.29",
     "expo-screen-capture": "~58.0.6",
     "expo-screen-orientation": "~58.0.4",
@@ -45,7 +46,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "test": "tsc --ignoreConfig --module node16 --target es2022 --resolveJsonModule --skipLibCheck --outDir .expo/compiled tests/calendar.test.ts tests/profile.test.ts tests/timeline.test.ts tests/library.test.ts tests/dailyHealth.test.ts && node --test .expo/compiled/tests/calendar.test.js .expo/compiled/tests/profile.test.js .expo/compiled/tests/timeline.test.js .expo/compiled/tests/library.test.js .expo/compiled/tests/dailyHealth.test.js tests/healthSync.test.cjs",
+    "test": "tsc --ignoreConfig --module node16 --target es2022 --resolveJsonModule --skipLibCheck --outDir .expo/compiled tests/timePicker.test.ts tests/calendar.test.ts tests/profile.test.ts tests/timeline.test.ts tests/library.test.ts tests/dailyHealth.test.ts && node --test .expo/compiled/tests/timePicker.test.js .expo/compiled/tests/calendar.test.js .expo/compiled/tests/profile.test.js .expo/compiled/tests/timeline.test.js .expo/compiled/tests/library.test.js .expo/compiled/tests/dailyHealth.test.js tests/healthSync.test.cjs",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint"
   },

@@ -231,12 +231,8 @@ export default function MemoryEditor({
         <View style={[styles.when, { borderBottomColor: theme.border }]}>
           <DateField label={t('picker.title')} value={occurredAt} mode="date" weekStartsOn={weekStartsOn}
             onOpen={Keyboard.dismiss} onChange={setOccurredAt} />
-          <DateField label={t('common.time')} value={occurredAt} mode="time" onOpen={Keyboard.dismiss}
-            onChange={date => {
-              const next = new Date(occurredAt);
-              next.setHours(date.getHours(), date.getMinutes());
-              setOccurredAt(next);
-            }} />
+          <DateField label={t('timePicker.title')} value={occurredAt} mode="time" onOpen={Keyboard.dismiss}
+            onChange={setOccurredAt} />
         </View>
         {type === 'expense' && (
           <TextInput

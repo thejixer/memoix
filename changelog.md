@@ -1,5 +1,24 @@
 # Memoix Changelog
 
+## [1.0.38] - 2027/01/02
+
+### ADD
+
+- Add a themed analogue clock and numeric keyboard for memo and expense times and Health sync schedules. Support all four themes, screen reader adjustments, reduced motion and haptic feedback.
+- Match the device’s 12- or 24-hour setting in the picker and its field. Use English, Persian or German labels and accept Persian and Latin digits. Document selection and confirmation in the README.
+
+### FIX
+
+- Reject skipped local times and preserve the original clock offset when editing a repeated hour.
+
+### REFACTOR
+
+- Replace the native time picker dependency and Expo plugin with a shared React Native dialog. Use Expo Localization for the device clock setting and Expo Haptics for dial feedback.
+
+### TEST
+
+- Cover both hour rings, minute precision, keyboard validation, accessible adjustments, date preservation and daylight-saving transitions.
+
 ## [1.0.37] - 2027/01/02
 
 ### ADD
