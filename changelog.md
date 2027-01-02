@@ -1,5 +1,13 @@
 # Memoix Changelog
 
+## [1.0.36] - 2027/01/02
+
+### ADD
+
+- Add optional Android Health Connect sync for daily sleep, naps, steps and distance, with an editable memory tag, metric switches, schedules and manual sync.
+- Preserve user text and highlights on unchanged text when updating health memories. Keep settings and sync status in existing SQLite storage and include them in backups.
+- Add localized health settings and privacy information, native Android configuration and date and merge tests.
+
 ## [1.0.35] - 2026/12/30
 
 ### ADD

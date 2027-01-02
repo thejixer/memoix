@@ -1084,7 +1084,7 @@ export async function saveMemory(input: {
   amount: number | null;
   occurredAt: string;
   highlights?: TextHighlight[];
-}): Promise<void> {
+}): Promise<number> {
   if (input.type === 'memo' && input.amount !== null) {
     throw new LocalizedError('errors.memoAmount');
   }
@@ -1098,6 +1098,7 @@ export async function saveMemory(input: {
   const db = await getDatabase();
   const entities = extractEntities(input.content);
   const highlights = normalizeHighlights(input.highlights ?? [], input.content.length);
+  let savedId = 0;
   await db.withTransactionAsync(async () => {
     let memoryId = input.id;
     if (memoryId) {
@@ -1133,7 +1134,9 @@ export async function saveMemory(input: {
       );
     }
     await linkEntities(db, memoryId, entities);
+    savedId = memoryId;
   });
+  return savedId;
 }
 
 export async function deleteMemory(id: number): Promise<void> {

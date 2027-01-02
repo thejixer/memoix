@@ -2,6 +2,8 @@ import { errorMessage, languages, Message, supportedLanguages, useLocale, weekda
 import { calendars } from '../calendar';
 import { ReactNode, useEffect, useState } from 'react';
 import Constants from 'expo-constants';
+import HealthSettings from '../components/HealthSettings';
+import { notifyHealthPreferencesChanged, reconcileHealthSchedule, withHealthSyncPaused } from '../healthSync';
 import {
 	Alert,
 	Linking,
@@ -125,8 +127,10 @@ export default function SettingsScreen() {
 		if (!(await confirmRestore(t))) return;
 		setBusy(true);
 		try {
-			const restored = await restoreBackup();
+			const restored = await withHealthSyncPaused(restoreBackup);
 			if (restored) {
+				notifyHealthPreferencesChanged();
+				await reconcileHealthSchedule().catch(() => undefined);
 				const { t: restoredText } = await reloadLocale();
 				setHighlightPalette(await getHighlightPalette());
 				Alert.alert(
@@ -270,6 +274,7 @@ export default function SettingsScreen() {
 					</View>
 				) : null}
 			</Section>
+			<HealthSettings onOpen={() => setExpandedSection(null)} />
 			<Section {...sectionProps} name="security" title={t('settings.security')}
 				summary={t(appLockEnabled ? 'settings.lockOn' : 'settings.lockOff')}>
 				<View style={styles.switchRow}>
