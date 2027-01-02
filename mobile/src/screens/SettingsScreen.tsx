@@ -1,21 +1,20 @@
+import Svg, { Path } from 'react-native-svg';
 import { errorMessage, languages, Message, supportedLanguages, useLocale, weekdayDate } from '../locale';
 import { calendars } from '../calendar';
-import { ReactNode, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Constants from 'expo-constants';
 import HealthSettings from '../components/HealthSettings';
 import { notifyHealthPreferencesChanged, reconcileHealthSchedule, withHealthSyncPaused } from '../healthSync';
 import {
 	Alert,
 	Linking,
-	Modal,
 	Platform,
 	Pressable,
-	ScrollView,
 	StyleSheet,
 	Switch,
 	View,
 } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { Divider, Icon, Picker, Section, SectionName } from '../components/SettingsSection';
 import {
 	confirmRestore,
 	exportBackup,
@@ -274,7 +273,7 @@ export default function SettingsScreen() {
 					</View>
 				) : null}
 			</Section>
-			<HealthSettings onOpen={() => setExpandedSection(null)} />
+			<HealthSettings {...sectionProps} onOpen={() => setExpandedSection('health')} />
 			<Section {...sectionProps} name="security" title={t('settings.security')}
 				summary={t(appLockEnabled ? 'settings.lockOn' : 'settings.lockOff')}>
 				<View style={styles.switchRow}>
@@ -324,53 +323,6 @@ export default function SettingsScreen() {
 	);
 }
 
-const sectionIcons = {
-	preferences: 'M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
-	security: 'M12 2 4 5v6q0 7 8 11 8-4 8-11V5z M8.5 12l2.5 2.5 5-5',
-	backup: 'M3 8V5q0-2 2-2h14q2 0 2 2v3z M5 8v11q0 2 2 2h10q2 0 2-2V8 M9 12h6',
-	about: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 11v5m0-9v.5',
-};
-type SectionName = keyof typeof sectionIcons;
-
-function Icon({ path, color, size = 20 }: { path: string; color: string; size?: number }) {
-	return (
-		<Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-			<Path d={path} stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
-		</Svg>
-	);
-}
-
-function Divider() {
-	const { theme } = useTheme();
-	return <View style={[styles.divider, { backgroundColor: theme.border }]} />;
-}
-
-function Section({ name, title, summary, expandedSection, toggleSection, children }: {
-	name: SectionName;
-	title: string;
-	summary: string;
-	expandedSection: SectionName | null;
-	toggleSection: (section: SectionName) => void;
-	children: ReactNode;
-}) {
-	const { theme } = useTheme();
-	const expanded = name === expandedSection;
-	return (
-		<View style={[styles.panel, theme.terminal && styles.terminalPanel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-			<Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => toggleSection(name)}
-				style={({ pressed }) => [styles.header, pressed && styles.pressed]}>
-				<Icon path={sectionIcons[name]} color={theme.green} />
-				<View style={styles.flex}>
-					<AppText bold style={styles.sectionTitle}>{title}</AppText>
-					{!expanded && <AppText muted style={styles.caption}>{summary}</AppText>}
-				</View>
-				<Icon path={expanded ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'} color={theme.muted} />
-			</Pressable>
-			{expanded && <View style={styles.content}>{children}</View>}
-		</View>
-	);
-}
-
 const themeLabels: Record<ThemeName, Message> = {
 	Dark: 'settings.themeDark',
 	Light: 'settings.themeLight',
@@ -408,24 +360,6 @@ function ThemePreview({ name, selected, onPress }: { name: ThemeName; selected: 
 				)}
 			</View>
 		</Pressable>
-	);
-}
-
-function Picker({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
-	const { theme } = useTheme();
-	const { direction } = useLocale();
-	return (
-		<Modal transparent animationType="fade" onRequestClose={onClose}>
-			<View style={[styles.overlay, { direction }]}>
-				<Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessible={false} />
-				<View style={[styles.picker, theme.terminal && styles.terminalPanel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-					<ScrollView contentContainerStyle={styles.pickerContent}>
-						<AppText bold style={styles.pickerTitle}>{title}</AppText>
-						{children}
-					</ScrollView>
-				</View>
-			</View>
-		</Modal>
 	);
 }
 
@@ -469,20 +403,14 @@ function SelectRow({ title, label, value, options, disabled = false, onSelect }:
 const styles = StyleSheet.create({
 	page: { gap: 12 },
 	title: { fontSize: 24, lineHeight: 32, letterSpacing: -0.5, marginBottom: 4 },
-	sectionTitle: { fontSize: 17, lineHeight: 24 },
 	heading: { fontSize: 15, lineHeight: 21 },
 	caption: { fontSize: 12, lineHeight: 17 },
-	panel: { paddingHorizontal: 14, borderRadius: 16 },
-	terminalPanel: { borderWidth: 1, borderRadius: 0 },
 	square: { borderRadius: 0 },
 	pressed: { opacity: 0.65 },
 	disabled: { opacity: 0.35 },
 	flex: { flex: 1 },
 	shrink: { flexShrink: 1 },
-	header: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 13 },
-	content: { gap: 10, paddingBottom: 16 },
 	group: { gap: 8 },
-	divider: { height: StyleSheet.hairlineWidth, marginVertical: 4 },
 	themes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 	tile: { flexGrow: 1, flexBasis: '46%', padding: 8, gap: 6, borderRadius: 12, borderWidth: 1.5 },
 	preview: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, borderRadius: 6, borderWidth: StyleSheet.hairlineWidth },
@@ -504,10 +432,6 @@ const styles = StyleSheet.create({
 	action: { borderRadius: 11, paddingVertical: 10 },
 	email: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8 },
 	emailLink: { flexShrink: 1, textDecorationLine: 'underline' },
-	overlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: '#0009' },
-	picker: { width: '100%', maxWidth: 360, maxHeight: '100%', borderRadius: 16, overflow: 'hidden' },
-	pickerContent: { padding: 14, gap: 4 },
-	pickerTitle: { marginBottom: 6, fontSize: 17, lineHeight: 24 },
 	option: { flexDirection: 'row', alignItems: 'center', minHeight: 46, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10 },
 	colorGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginTop: 8 },
 	colorChoice: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },

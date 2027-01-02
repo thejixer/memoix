@@ -6,7 +6,8 @@ import { HEALTH_TASK, syncHealth } from './healthSync';
 if (Platform.OS === 'android') {
   TaskManager.defineTask(HEALTH_TASK, async () => {
     try {
-      await syncHealth('scheduled');
+      const report = await syncHealth('scheduled');
+      if (report?.outcome === 'failed') return BackgroundTask.BackgroundTaskResult.Failed;
       return BackgroundTask.BackgroundTaskResult.Success;
     } catch {
       return BackgroundTask.BackgroundTaskResult.Failed;

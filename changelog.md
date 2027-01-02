@@ -1,5 +1,27 @@
 # Memoix Changelog
 
+## [1.0.37] - 2027/01/02
+
+### ADD
+
+- Show the latest Health sync result, details by date and metric, and a shortcut to the tagged memories. Add an entry preview and permission controls in English, Persian and German.
+- Run a manual import when Health sync is enabled. Document the updated controls, permissions, backup contents and merge behavior in the README.
+
+### FIX
+
+- Keep positive activity totals when Health Connect omits source information. Import available readings even when another metric fails, access is partial or one date has a conflict.
+- Distinguish empty checks from successful imports. Refresh visible memory lists after sync and keep manual sync available without background access.
+- Preserve handwritten metric notes and guard against saving stale drafts. Save each day's entry and links together and roll back interrupted tag changes.
+
+### REFACTOR
+
+- Share section headers and dialogs across Settings. Keep the Health sync switch visible and group metric controls with their schedules.
+- Separate foreground scheduling and Settings state from the screen components. Reuse existing memory and settings operations inside SQLite transactions.
+
+### TEST
+
+- Exercise Health Connect reads with a simulated Android bridge and real in-memory SQLite, including late data, repeated sync, partial access, interrupted writes and older settings.
+
 ## [1.0.36] - 2027/01/02
 
 ### ADD

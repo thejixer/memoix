@@ -130,6 +130,7 @@ export default function MemoryEditor({
       const trimmed = trimHighlights(content, highlights);
       await saveMemory({
         id: memory?.id,
+        originalContent: memory?.content,
         content: trimmed.text,
         highlights: trimmed.highlights,
         type,

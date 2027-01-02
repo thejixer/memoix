@@ -1,6 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
+import { subscribeHealthStatus } from './healthSync';
 import type { MemoryPage, MemorySortOrder } from './database';
 
 const batchSize = 40;
@@ -19,7 +20,7 @@ export function useMemoryList<T>(
   const active = useRef<{ busy: boolean } | null>(null);
   const previous = useRef<{ loadPage: typeof loadPage; order: MemorySortOrder; limit: number } | null>(null);
 
-  useFocusEffect(useCallback(() => {
+  const startRefresh = useCallback(() => {
     const request = { busy: true };
     active.current = request;
     // On return, refresh the entire loaded range without unmounting the existing cards.
@@ -55,7 +56,19 @@ export function useMemoryList<T>(
       clearTimeout(timer);
       active.current = null;
     };
-  }, [delay, loadPage, loadSummary, sortOrder]));
+  }, [delay, loadPage, loadSummary, sortOrder]);
+
+  useFocusEffect(useCallback(() => {
+    let cancel = startRefresh();
+    const unsubscribe = subscribeHealthStatus(() => {
+      cancel();
+      cancel = startRefresh();
+    });
+    return () => {
+      unsubscribe();
+      cancel();
+    };
+  }, [startRefresh]));
 
   const onScroll = async ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
     const request = active.current;

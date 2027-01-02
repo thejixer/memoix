@@ -130,6 +130,15 @@ export function applyHealthEdits(content: string, highlights: TextHighlight[], e
   return { content: next, highlights: marks };
 }
 
+// A label by itself is not proof that Memoix owns a line. Preserve prose,
+// annotations and their highlights, even when they start with a metric name.
+const generatedLine: Record<HealthMetric, RegExp> = {
+  sleep: /^Sleep: \d+h \d{2}m \(\d{2}:\d{2}-\d{2}:\d{2}\)$/,
+  naps: /^Naps: \d+h \d{2}m$/,
+  steps: /^Steps: \d+$/,
+  distance: /^Distance: \d+(?:\.\d+)? km$/,
+};
+
 export function mergeHealth(content: string | null, highlights: TextHighlight[], tag: string, raw: HealthValues) {
   const values = formatHealthValues(raw);
   if (content === null) {
@@ -141,7 +150,7 @@ export function mergeHealth(content: string | null, highlights: TextHighlight[],
   let offset = 0;
   for (const line of content.split('\n')) {
     for (const metric of healthMetrics) {
-      if (values[metric] === undefined || !line.startsWith(metricLabels[metric] + ':')) continue;
+      if (values[metric] === undefined || !generatedLine[metric].test(line)) continue;
       if (found.has(metric)) break;
       found.add(metric);
       const replacement = `${metricLabels[metric]}: ${values[metric]}`;
@@ -158,7 +167,7 @@ export function mergeHealth(content: string | null, highlights: TextHighlight[],
     let offset = 0;
     let insert = -1;
     for (const existing of lines) {
-      if (later.some(m => existing.startsWith(metricLabels[m] + ':'))) { insert = offset; break; }
+      if (later.some(m => generatedLine[m].test(existing))) { insert = offset; break; }
       offset += existing.length + 1;
     }
     const edit = insert >= 0

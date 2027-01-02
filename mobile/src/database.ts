@@ -220,7 +220,10 @@ export async function initializeDatabase(): Promise<void> {
 }
 
 export async function getAppSetting(key: string): Promise<string | null> {
-  const db = await getDatabase();
+  return getAppSettingOn(await getDatabase(), key);
+}
+
+async function getAppSettingOn(db: SQLite.SQLiteDatabase, key: string) {
   const row = await db.getFirstAsync<{ value: string }>(
     'SELECT value FROM app_settings WHERE key = ?',
     key,
@@ -229,7 +232,10 @@ export async function getAppSetting(key: string): Promise<string | null> {
 }
 
 export async function setAppSetting(key: string, value: string): Promise<void> {
-  const db = await getDatabase();
+  return setAppSettingOn(await getDatabase(), key, value);
+}
+
+async function setAppSettingOn(db: SQLite.SQLiteDatabase, key: string, value: string) {
   await db.runAsync(
     'INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
     key,
@@ -542,7 +548,13 @@ export async function getMemoryPage(
   offset: number,
   sortOrder: MemorySortOrder = 'newest',
 ): Promise<MemoryPage> {
-  const db = await getDatabase();
+  return getMemoryPageOn(await getDatabase(), query, since, until, limit, offset, sortOrder);
+}
+
+async function getMemoryPageOn(
+  db: SQLite.SQLiteDatabase, query: string, since: string, until: string, limit: number,
+  offset: number, sortOrder: MemorySortOrder,
+): Promise<MemoryPage> {
   const filter = buildMemoryFilter(query, since, until);
   const sortDirection = sortOrder === 'oldest' ? 'ASC' : 'DESC';
   const [count, rows] = await Promise.all([
@@ -572,7 +584,10 @@ export async function getMemoryPage(
 }
 
 export async function getMemoryById(id: number): Promise<Memory | null> {
-  const db = await getDatabase();
+  return getMemoryByIdOn(await getDatabase(), id);
+}
+
+async function getMemoryByIdOn(db: SQLite.SQLiteDatabase, id: number) {
   const row = await db.getFirstAsync<{
     id: number;
     content: string;
@@ -1077,14 +1092,49 @@ export async function getExpensesOnDate(
   };
 }
 
-export async function saveMemory(input: {
+type MemoryInput = {
   id?: number;
   content: string;
   type: MemoryType;
   amount: number | null;
   occurredAt: string;
   highlights?: TextHighlight[];
-}): Promise<number> {
+  originalContent?: string;
+};
+
+// Keep lookups, edited memory text, entity links and settings on one connection.
+function memoryWriter(db: SQLite.SQLiteDatabase) {
+  return {
+    getSetting: (key: string) => getAppSettingOn(db, key),
+    setSetting: (key: string, value: string) => setAppSettingOn(db, key, value),
+    byId: (id: number) => getMemoryByIdOn(db, id),
+    byTagAndDay: async (tag: string, day: string) =>
+      (await getMemoryPageOn(db, tag, day, day, 2, 0, 'newest')).items,
+    save: (input: MemoryInput) => writeMemory(db, input),
+  };
+}
+
+export type MemoryWriter = ReturnType<typeof memoryWriter>;
+
+export async function withMemoryTransaction<T>(work: (writer: MemoryWriter) => Promise<T>): Promise<T> {
+  const db = await getDatabase();
+  let result!: T;
+  await db.withExclusiveTransactionAsync(async txn => {
+    result = await work(memoryWriter(txn));
+  });
+  return result;
+}
+
+export async function saveMemory(input: MemoryInput): Promise<number> {
+  const db = await getDatabase();
+  let savedId = 0;
+  await db.withTransactionAsync(async () => {
+    savedId = await writeMemory(db, input);
+  });
+  return savedId;
+}
+
+async function writeMemory(db: SQLite.SQLiteDatabase, input: MemoryInput): Promise<number> {
   if (input.type === 'memo' && input.amount !== null) {
     throw new LocalizedError('errors.memoAmount');
   }
@@ -1095,48 +1145,46 @@ export async function saveMemory(input: {
     throw new LocalizedError('errors.invalidExpense');
   }
 
-  const db = await getDatabase();
   const entities = extractEntities(input.content);
   const highlights = normalizeHighlights(input.highlights ?? [], input.content.length);
-  let savedId = 0;
-  await db.withTransactionAsync(async () => {
-    let memoryId = input.id;
-    if (memoryId) {
-      await db.runAsync(
-        'UPDATE memories SET content = ?, type = ?, amount = ?, occurred_at = ? WHERE id = ?',
-        input.content,
-        input.type,
-        input.amount,
-        input.occurredAt,
-        memoryId,
-      );
-      await db.runAsync('DELETE FROM memory_tags WHERE memory_id = ?', memoryId);
-      await db.runAsync('DELETE FROM memory_people WHERE memory_id = ?', memoryId);
-      await db.runAsync('DELETE FROM memory_places WHERE memory_id = ?', memoryId);
-    } else {
-      const result = await db.runAsync(
-        'INSERT INTO memories (content, type, amount, occurred_at) VALUES (?, ?, ?, ?)',
-        input.content,
-        input.type,
-        input.amount,
-        input.occurredAt,
-      );
-      memoryId = result.lastInsertRowId;
-    }
-    await db.runAsync('DELETE FROM memory_highlights WHERE memory_id = ?', memoryId);
-    for (const highlight of highlights) {
-      await db.runAsync(
-        'INSERT INTO memory_highlights (memory_id, start_offset, end_offset, color) VALUES (?, ?, ?, ?)',
-        memoryId,
-        highlight.start,
-        highlight.end,
-        highlight.color,
-      );
-    }
-    await linkEntities(db, memoryId, entities);
-    savedId = memoryId;
-  });
-  return savedId;
+  let memoryId = input.id;
+  if (memoryId) {
+    const result = await db.runAsync(
+      'UPDATE memories SET content = ?, type = ?, amount = ?, occurred_at = ? WHERE id = ? AND (? IS NULL OR content = ?)',
+      input.content,
+      input.type,
+      input.amount,
+      input.occurredAt,
+      memoryId,
+      input.originalContent ?? null,
+      input.originalContent ?? null,
+    );
+    if (!result.changes) throw new LocalizedError('memory.changedDuringEdit');
+    await db.runAsync('DELETE FROM memory_tags WHERE memory_id = ?', memoryId);
+    await db.runAsync('DELETE FROM memory_people WHERE memory_id = ?', memoryId);
+    await db.runAsync('DELETE FROM memory_places WHERE memory_id = ?', memoryId);
+  } else {
+    const result = await db.runAsync(
+      'INSERT INTO memories (content, type, amount, occurred_at) VALUES (?, ?, ?, ?)',
+      input.content,
+      input.type,
+      input.amount,
+      input.occurredAt,
+    );
+    memoryId = result.lastInsertRowId;
+  }
+  await db.runAsync('DELETE FROM memory_highlights WHERE memory_id = ?', memoryId);
+  for (const highlight of highlights) {
+    await db.runAsync(
+      'INSERT INTO memory_highlights (memory_id, start_offset, end_offset, color) VALUES (?, ?, ?, ?)',
+      memoryId,
+      highlight.start,
+      highlight.end,
+      highlight.color,
+    );
+  }
+  await linkEntities(db, memoryId, entities);
+  return memoryId;
 }
 
 export async function deleteMemory(id: number): Promise<void> {
